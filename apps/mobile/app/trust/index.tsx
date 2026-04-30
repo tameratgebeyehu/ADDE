@@ -54,19 +54,20 @@ export default function TrustCenterScreen() {
 
   const fetchVerifications = async () => {
     if (!profile) return
-    const { data } = await supabase.from('trust_verifications').select('*').eq('user_id', profile.id)
+    const { data } = await supabase.from('verification_requests').select('*').eq('user_id', profile.id).order('created_at', { ascending: false }).limit(1)
     if (data) setVerifications(data)
     setLoading(false)
   }
 
   useFocusEffect(useCallback(() => { fetchVerifications() }, [profile]))
 
-  const getVerification = (level: number) => verifications.find(v => v.level === level)
-
-  const getLevelStatus = (level: any) => {
-    if (level.alwaysDone) return 'verified'
-    const v = getVerification(level.id)
-    return v?.status || 'not_started'
+  const getLevelStatus = (levelId: number) => {
+    if (levelId === 1) return 'verified' // Phone always done
+    if (levelId === 2) {
+      if (profile?.is_verified) return 'verified'
+      return profile?.verification_status || 'not_started'
+    }
+    return 'not_started'
   }
 
   const getStatusConfig = (status: string) => {
@@ -107,7 +108,7 @@ export default function TrustCenterScreen() {
                 <View style={[styles.scoreBarFill, { width: `${scorePercent * 100}%` }]} />
               </View>
               <Text style={styles.scoreTier}>
-                {trustScore >= 80 ? '⭐ Trusted Member' : trustScore >= 50 ? '🌱 Growing Member' : '🆕 New Member'}
+                {trustScore >= 80 ? 'Trusted Member' : trustScore >= 50 ? 'Growing Member' : 'New Member'}
               </Text>
             </View>
             <View style={styles.scoreRight}>
@@ -120,7 +121,7 @@ export default function TrustCenterScreen() {
         <Text style={styles.sectionTitle}>Verification Progress</Text>
 
         {VERIFICATION_LEVELS.map((level, idx) => {
-          const status = getLevelStatus(level)
+          const status = getLevelStatus(level.id)
           const cfg = getStatusConfig(status)
           const isActionable = status === 'not_started' || status === 'rejected'
 

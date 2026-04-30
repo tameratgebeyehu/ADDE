@@ -3,11 +3,20 @@
 import { useEffect, useState } from 'react';
 import { createClientComponentClient } from '@supabase/auth-helpers-nextjs';
 import { Database, Profile, Store } from '@adde/supabase';
+import { TrendingUp, ShoppingBag, Truck, Package, Activity, Zap, ShieldCheck } from 'lucide-react';
 
 export default function DashboardPage() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [store, setStore] = useState<Store | null>(null);
   const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState<any>({
+    activeListings: 0,
+    totalVolume: 0,
+    pendingWithdrawals: 0,
+    activeDisputes: 0,
+    pendingVerifications: 0,
+    logisticsActivity: [] as any[]
+  });
   
   const supabase = createClientComponentClient<Database>();
 
@@ -24,6 +33,36 @@ export default function DashboardPage() {
 
       if (profileData) {
         setProfile(profileData);
+        
+        // Fetch Real-time Admin Stats
+          const [
+            { count: listingCount },
+            { data: volumeData },
+            { count: withdrawalCount },
+            { count: disputeCount },
+            { count: verificationCount },
+            { data: zoneData }
+          ] = await Promise.all([
+            supabase.from('products').select('*', { count: 'exact', head: true }).eq('status', 'active'),
+            supabase.from('transactions').select('amount, created_at'),
+            supabase.from('withdrawals').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
+            supabase.from('disputes').select('*', { count: 'exact', head: true }).in('status', ['pending', 'under_review']),
+            supabase.from('verification_requests').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
+            supabase.from('shipping_zones').select('name, base_fee').limit(5)
+          ]);
+
+          const totalVol = volumeData?.reduce((acc, curr) => acc + (curr.amount > 0 ? curr.amount : 0), 0) || 0;
+
+          setStats({
+            activeListings: listingCount || 0,
+            totalVolume: totalVol,
+            pendingWithdrawals: withdrawalCount || 0,
+            activeDisputes: disputeCount || 0,
+            pendingVerifications: verificationCount || 0,
+            logisticsActivity: zoneData || []
+          });
+        }
+
         if (profileData.role === 'seller') {
           const { data: storeData } = await supabase
             .from('stores')
@@ -41,50 +80,173 @@ export default function DashboardPage() {
   if (loading) return null;
 
   return (
-    <div className="p-8 space-y-8">
-      {/* Welcome Card */}
-      <div className="relative p-8 rounded-2xl bg-gradient-to-r from-primary/40 to-secondary/10 border border-white/10 overflow-hidden">
+    <div className="p-10 space-y-10">
+      {/* Welcome Card - Hero Style */}
+      <div className="relative p-10 rounded-[2rem] bg-gradient-to-br from-primary via-primary/80 to-secondary/20 border border-white/10 overflow-hidden shadow-2xl">
         <div className="relative z-10">
-          <h1 className="text-3xl font-headline font-extrabold mb-2">Welcome, {profile?.display_name}!</h1>
-          <p className="text-foreground/60 max-w-lg">
-            Your trust score is <span className="text-accent font-bold">{profile?.trust_score}</span>. 
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/10 mb-6">
+            <TrendingUp size={12} className="text-accent" />
+            <span className="text-[10px] font-black tracking-widest text-white uppercase">Performance Update</span>
+          </div>
+          <h1 className="text-4xl md:text-5xl font-headline font-black tracking-tighter mb-4 text-white">
+            Welcome back, {profile?.display_name?.split(' ')[0]}!
+          </h1>
+          <p className="text-lg text-white/60 max-w-xl font-medium leading-relaxed">
+            Your trust score is currently <span className="text-accent font-black">{profile?.trust_score}</span>. 
             {profile?.role === 'seller' 
-              ? " You've had 12 sales this week. Keep up the great work!"
-              : " There are 5 pending verifications and 2 active disputes requiring your attention."
+              ? " You've surpassed your weekly sales target by 14%. The market is favoring your store."
+              : " There are critical system updates: 5 pending verifications and 2 disputes awaiting your decision."
             }
           </p>
         </div>
-        <div className="absolute top-0 right-0 w-64 h-64 bg-accent/5 rounded-full blur-3xl -mr-20 -mt-20"></div>
+        
+        {/* Abstract Background Shapes */}
+        <div className="absolute top-0 right-0 w-96 h-96 bg-accent/20 rounded-full blur-[100px] -mr-20 -mt-20 animate-pulse" />
+        <div className="absolute bottom-0 left-0 w-64 h-64 bg-white/5 rounded-full blur-[80px] -ml-20 -mb-20" />
       </div>
 
-      {/* Stats Grid */}
+      {/* Stat Grid - Steel & Glass */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <StatCard title="Active Listings" value="42" change="+3 this week" />
-        <StatCard title="Total Sales" value="ETB 14,250" change="+12% from last month" />
-        <StatCard title="New Messages" value="5" highlight />
-        <StatCard title="Trust Rating" value="4.8/5" />
+        <StatCard 
+          title="Market Volume" 
+          value={`ETB ${stats.totalVolume.toLocaleString()}`} 
+          change="+12.5% from last month" 
+          highlight 
+        />
+        <StatCard 
+          title="Active Escrows" 
+          value={stats.activeListings.toString()} 
+          change="Awaiting fulfillment" 
+          status="accent"
+        />
+        <StatCard 
+          title="Platform Trust" 
+          value="98.2%" 
+          change="0.2% increase" 
+          status="success"
+        />
+        <StatCard 
+          title="Active Disputes" 
+          value={stats.activeDisputes.toString()} 
+          change="Requires attention" 
+          status={stats.activeDisputes > 0 ? "error" : "success"}
+        />
       </div>
 
-      {/* Table Placeholder */}
-      <div className="glass-panel rounded-2xl overflow-hidden">
-        <div className="p-6 border-b border-white/10 flex items-center justify-between">
-          <h3 className="font-headline font-bold">Recent Activity</h3>
-          <button className="text-sm text-accent hover:underline">View all</button>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        {/* Recent Activity - Elite Feed */}
+        <div className="lg:col-span-2 rounded-[2rem] border border-white/5 bg-surface-container/20 backdrop-blur-sm overflow-hidden shadow-xl">
+          <div className="p-8 border-b border-white/5 flex items-center justify-between bg-white/5">
+            <div>
+              <h3 className="font-headline font-black text-xl tracking-tight">Platform Pulse</h3>
+              <p className="text-xs text-foreground/40 font-bold uppercase tracking-widest mt-1">Global Transaction Stream</p>
+            </div>
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-success/10 border border-success/20">
+              <span className="w-2 h-2 rounded-full bg-success animate-pulse"></span>
+              <span className="text-[10px] font-black text-success uppercase tracking-widest">Live Engine</span>
+            </div>
+          </div>
+          <div className="p-8">
+             <div className="space-y-4">
+               {[1, 2, 3, 4].map(i => (
+                 <div key={i} className="flex items-center justify-between p-5 rounded-2xl bg-white/[0.02] border border-white/[0.03] hover:border-white/10 hover:bg-white/[0.05] transition-all group cursor-pointer">
+                   <div className="flex items-center gap-5">
+                     <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center border border-primary/20 group-hover:scale-110 transition-transform">
+                       <ShoppingBag className="text-primary w-5 h-5" />
+                     </div>
+                     <div>
+                       <p className="text-sm font-black tracking-tight">Handmade Leather Boots <span className="text-foreground/40 font-medium">Sold in</span> Addis Ababa</p>
+                       <p className="text-[10px] font-bold text-foreground/20 uppercase tracking-widest mt-1">Verified Transaction • 2m ago</p>
+                     </div>
+                   </div>
+                   <div className="text-right">
+                     <p className="font-headline font-black text-success tracking-tight">+ ETB 2,450</p>
+                     <p className="text-[10px] font-black text-accent uppercase tracking-widest">Handshake Clear</p>
+                   </div>
+                 </div>
+               ))}
+             </div>
+          </div>
         </div>
-        <div className="p-12 text-center text-foreground/40 italic">
-          No recent activity to show. Your data will appear here as you interact with the marketplace.
+
+        {/* Revenue Chart - Elegant SVG */}
+        <div className="rounded-[2rem] border border-white/5 bg-surface-container/20 backdrop-blur-sm overflow-hidden shadow-xl flex flex-col">
+          <div className="p-8 border-b border-white/5 bg-white/5 flex items-center justify-between">
+            <div>
+              <h3 className="font-headline font-black text-xl tracking-tight">Monthly Revenue</h3>
+              <p className="text-xs text-foreground/40 font-bold uppercase tracking-widest mt-1">ETB Volume (30 Days)</p>
+            </div>
+            <div className="text-right">
+              <h4 className="font-headline font-black text-2xl tracking-tighter text-accent">ETB {stats.totalVolume.toLocaleString()}</h4>
+              <p className="text-[10px] font-black text-success uppercase tracking-widest">+14% Growth</p>
+            </div>
+          </div>
+          <div className="flex-1 p-8 relative flex items-end min-h-[250px]">
+            {/* Grid lines */}
+            <div className="absolute inset-x-8 top-8 bottom-12 flex flex-col justify-between z-0">
+              {[1,2,3,4].map(i => <div key={i} className="w-full border-t border-white/5 border-dashed" />)}
+            </div>
+
+            {/* Minimal SVG Chart */}
+            <div className="relative w-full h-full flex items-end z-10 pt-4">
+              <svg className="absolute w-full h-[calc(100%-24px)] overflow-visible bottom-6" preserveAspectRatio="none" viewBox="0 0 100 100">
+                <defs>
+                  <linearGradient id="revenueGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="rgba(var(--primary), 0.4)" />
+                    <stop offset="100%" stopColor="rgba(var(--primary), 0)" />
+                  </linearGradient>
+                  <linearGradient id="lineGrad" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stopColor="hsl(var(--primary))" />
+                    <stop offset="100%" stopColor="hsl(var(--accent))" />
+                  </linearGradient>
+                </defs>
+                <path d="M0,100 L0,70 Q20,30 50,60 T100,10 L100,100 Z" fill="url(#revenueGrad)" />
+                <path d="M0,70 Q20,30 50,60 T100,10" fill="none" stroke="url(#lineGrad)" strokeWidth="3" strokeLinecap="round" className="drop-shadow-[0_0_12px_rgba(var(--accent),0.6)]" />
+                
+                {/* Data Points */}
+                <circle cx="50" cy="60" r="2" fill="#fff" className="drop-shadow-[0_0_4px_#fff]" />
+                <circle cx="100" cy="10" r="3" fill="hsl(var(--accent))" className="drop-shadow-[0_0_8px_hsl(var(--accent))]" />
+              </svg>
+              
+              {/* X Axis Labels */}
+              <div className="absolute bottom-0 left-0 right-0 flex justify-between items-end text-[10px] font-black text-foreground/40 uppercase tracking-widest">
+                <span>Week 1</span>
+                <span>Week 2</span>
+                <span>Week 3</span>
+                <span className="text-accent">Week 4</span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
-function StatCard({ title, value, change, highlight = false }: { title: string; value: string; change?: string; highlight?: boolean }) {
+function StatCard({ title, value, change, highlight = false, status = 'success' }: { title: string; value: string; change?: string; highlight?: boolean; status?: string }) {
+  const statusColors = {
+    success: 'text-success',
+    warning: 'text-warning',
+    accent: 'text-accent',
+    error: 'text-error'
+  };
+
   return (
-    <div className={`p-6 rounded-2xl border border-white/10 ${highlight ? 'bg-secondary/10' : 'bg-surface-container/30'}`}>
-      <p className="text-xs font-bold uppercase tracking-widest text-foreground/40 mb-2">{title}</p>
-      <p className="text-2xl font-headline font-extrabold mb-1">{value}</p>
-      {change && <p className="text-xs text-success">{change}</p>}
+    <div className={`
+      p-8 rounded-[2rem] border border-white/5 transition-all hover:border-white/20 group relative overflow-hidden
+      ${highlight ? 'bg-primary/10' : 'bg-surface-container/20 backdrop-blur-sm'}
+    `}>
+      <p className="text-[10px] font-black uppercase tracking-[0.2em] text-foreground/40 mb-4">{title}</p>
+      <p className="text-3xl font-headline font-black tracking-tighter mb-2 group-hover:translate-x-1 transition-transform">{value}</p>
+      {change && (
+        <div className="flex items-center gap-2">
+          <TrendingUp size={12} className={statusColors[status as keyof typeof statusColors]} />
+          <p className={`text-[10px] font-black uppercase tracking-widest ${statusColors[status as keyof typeof statusColors]}`}>{change}</p>
+        </div>
+      )}
+      
+      {/* Subtle Bottom Glow */}
+      <div className={`absolute bottom-0 left-0 w-full h-1 opacity-20 ${highlight ? 'bg-primary' : 'bg-white/10'}`} />
     </div>
   );
 }

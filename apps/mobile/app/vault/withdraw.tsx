@@ -61,7 +61,7 @@ export default function WithdrawFundsScreen() {
       await supabase.from('wallets').update({ balance: balance - num }).eq('id', walletId)
 
       Alert.alert(
-        '✅ Request Submitted',
+        'Request Submitted',
         `Your withdrawal of ETB ${num.toLocaleString()} via ${selectedMethod.name} has been submitted and will be processed within 1–2 business days.`,
         [{ text: 'Done', onPress: () => router.back() }]
       )

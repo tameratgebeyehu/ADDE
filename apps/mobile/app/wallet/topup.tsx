@@ -13,9 +13,8 @@ import { StatusBar } from 'expo-status-bar'
 import Animated, { FadeInDown } from 'react-native-reanimated'
 
 const PAYMENT_METHODS = [
-  { id: 'telebirr', name: 'Telebirr', icon: 'smartphone' as const, color: '#005D9A', badge: 'POPULAR' },
-  { id: 'chapa', name: 'Chapa / Card', icon: 'credit-card' as const, color: '#16D28C', badge: null },
-  { id: 'cbe', name: 'CBE Birr', icon: 'briefcase' as const, color: '#E8A800', badge: null },
+  { id: 'telebirr', name: 'Telebirr', icon: 'smartphone' as const, color: '#005D9A', badge: 'FAST', accountName: 'ADDE LOGISTICS', accountNo: '0900123456' },
+  { id: 'cbe', name: 'CBE Birr', icon: 'home' as const, color: '#800080', badge: 'OFFICIAL', accountName: 'ADDE LOGISTICS PLC', accountNo: '1000123456789' },
 ]
 
 const QUICK_AMOUNTS = ['500', '1000', '2000', '5000']
@@ -23,22 +22,17 @@ const QUICK_AMOUNTS = ['500', '1000', '2000', '5000']
 export default function TopUpScreen() {
   const profile = useAuthStore(state => state.profile)
   const [amount, setAmount] = useState('1000')
-  const [selectedMethod, setSelectedMethod] = useState(PAYMENT_METHODS[0].id)
+  const [selectedMethod, setSelectedMethod] = useState(PAYMENT_METHODS[0])
+  const [transactionId, setTransactionId] = useState('')
   const [loading, setLoading] = useState(false)
   const [walletBalance, setWalletBalance] = useState(0)
-  const [walletId, setWalletId] = useState<string | null>(null)
 
   useEffect(() => {
     async function initWallet() {
       if (!profile) return
-      let { data: wallet } = await supabase.from('wallets').select('id, balance').eq('user_id', profile.id).single()
-      if (!wallet) {
-        const { data: created } = await supabase.from('wallets').insert({ user_id: profile.id, balance: 0 }).select().single()
-        wallet = created
-      }
+      const { data: wallet } = await supabase.from('wallets').select('available_balance').eq('user_id', profile.id).single()
       if (wallet) {
-        setWalletId(wallet.id)
-        setWalletBalance(wallet.balance || 0)
+        setWalletBalance(wallet.available_balance || 0)
       }
     }
     initWallet()
@@ -50,95 +44,67 @@ export default function TopUpScreen() {
       Alert.alert('Invalid Amount', 'Minimum top-up is ETB 100.')
       return
     }
-    if (!walletId) { Alert.alert('Error', 'Wallet not ready. Please try again.'); return }
+    if (!transactionId.trim()) {
+      Alert.alert('Required', 'Please enter the Transaction ID / Reference Number from your transfer receipt.')
+      return
+    }
 
     setLoading(true)
 
-    // Simulate payment gateway — in production, redirect to Chapa/Telebirr
-    setTimeout(async () => {
-      try {
-        await supabase.from('transactions').insert({
-          wallet_id: walletId,
-          type: 'topup',
-          amount: num,
-          reference: `${selectedMethod.toUpperCase()}-${Date.now()}`,
-          status: 'completed',
-        })
+    try {
+      const { data, error } = await supabase.rpc('request_topup', {
+        p_amount: num,
+        p_reference_id: transactionId.trim(),
+        p_receipt_image: null
+      })
 
-        const { data: current } = await supabase.from('wallets').select('balance').eq('id', walletId).single()
-        if (current) {
-          await supabase.from('wallets').update({ balance: current.balance + num }).eq('id', walletId)
-        }
+      if (error) throw error
 
-        Alert.alert('✅ Top-Up Successful!', `ETB ${num.toLocaleString()} added to your ADDE Wallet.`, [
-          { text: 'Done', onPress: () => router.back() },
-        ])
-      } catch (e: any) {
-        Alert.alert('Failed', e.message)
-      } finally {
-        setLoading(false)
-      }
-    }, 2500)
+      Alert.alert(
+        'Request Submitted', 
+        `Your top-up request for ETB ${num.toLocaleString()} is pending verification. Your balance will be updated once confirmed by an Admin.`, 
+        [{ text: 'Done', onPress: () => router.back() }]
+      )
+    } catch (e: any) {
+      Alert.alert('Failed', e.message)
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <StatusBar style="light" />
 
-      <LinearGradient colors={[colors.primary, '#1A4A35']} style={styles.hero}>
+      <LinearGradient 
+        colors={['#1a2e22', '#0d1f18']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.hero}
+      >
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
           <Feather name="arrow-left" size={24} color="#FFF" />
         </TouchableOpacity>
-        <Text style={styles.heroLabel}>ADDE WALLET</Text>
-        <Text style={styles.heroBalance}>ETB {walletBalance.toLocaleString()}</Text>
-        <Text style={styles.heroSub}>Current Balance</Text>
+        <Text style={styles.heroLabel}>ADDE BALANCE</Text>
+        <Text style={styles.heroBalance}>ETB {walletBalance.toLocaleString(undefined, { minimumFractionDigits: 2 })}</Text>
+        <Text style={styles.heroSub}>Available Balance</Text>
       </LinearGradient>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
 
         <Animated.View entering={FadeInDown.delay(100)}>
-          <Text style={styles.sectionLabel}>Select Amount (ETB)</Text>
-          <View style={styles.quickAmounts}>
-            {QUICK_AMOUNTS.map(q => (
-              <TouchableOpacity
-                key={q}
-                style={[styles.quickChip, amount === q && styles.quickChipActive]}
-                onPress={() => setAmount(q)}
-              >
-                <Text style={[styles.quickChipText, amount === q && styles.quickChipTextActive]}>
-                  {parseInt(q).toLocaleString()}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          <View style={styles.customAmountBox}>
-            <Text style={styles.currencyLabel}>ETB</Text>
-            <TextInput
-              style={styles.amountInput}
-              value={amount}
-              onChangeText={setAmount}
-              keyboardType="numeric"
-              placeholder="Enter amount"
-              placeholderTextColor="#ADB5BD"
-            />
-          </View>
-          <Text style={styles.amountHint}>Minimum ETB 100 • Maximum ETB 50,000 per transaction</Text>
-        </Animated.View>
-
-        <Animated.View entering={FadeInDown.delay(200)}>
-          <Text style={styles.sectionLabel}>Payment Method</Text>
+          <Text style={styles.sectionLabel}>1. Select Payment Method</Text>
           <View style={styles.methodList}>
             {PAYMENT_METHODS.map(method => (
               <TouchableOpacity
                 key={method.id}
-                style={[styles.methodCard, selectedMethod === method.id && styles.methodCardActive]}
-                onPress={() => setSelectedMethod(method.id)}
+                style={[styles.methodCard, selectedMethod.id === method.id && styles.methodCardActive]}
+                onPress={() => setSelectedMethod(method)}
               >
                 <View style={[styles.methodIconBox, { backgroundColor: method.color + '15' }]}>
                   <Feather name={method.icon} size={22} color={method.color} />
                 </View>
-                <Text style={[styles.methodName, selectedMethod === method.id && styles.methodNameActive]}>
+                <Text style={[styles.methodName, selectedMethod.id === method.id && styles.methodNameActive]}>
                   {method.name}
                 </Text>
                 {method.badge && (
@@ -146,31 +112,51 @@ export default function TopUpScreen() {
                     <Text style={styles.popularBadgeText}>{method.badge}</Text>
                   </View>
                 )}
-                <View style={[styles.radio, selectedMethod === method.id && styles.radioActive]}>
-                  {selectedMethod === method.id && <View style={styles.radioDot} />}
+                <View style={[styles.radio, selectedMethod.id === method.id && styles.radioActive]}>
+                  {selectedMethod.id === method.id && <View style={styles.radioDot} />}
                 </View>
               </TouchableOpacity>
             ))}
           </View>
         </Animated.View>
 
-        <View style={styles.summaryCard}>
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>Amount</Text>
-            <Text style={styles.summaryVal}>ETB {parseFloat(amount || '0').toLocaleString()}</Text>
+        <Animated.View entering={FadeInDown.delay(200)} style={{ marginTop: 24 }}>
+          <Text style={styles.sectionLabel}>2. Transfer Funds</Text>
+          <View style={styles.infoCard}>
+            <Text style={styles.infoText}>Please send exactly the amount you wish to top up to our official {selectedMethod.name} account:</Text>
+            <View style={styles.accountBox}>
+              <Text style={styles.accountName}>{selectedMethod.accountName}</Text>
+              <Text style={styles.accountNo}>{selectedMethod.accountNo}</Text>
+            </View>
           </View>
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>Fee</Text>
-            <Text style={[styles.summaryVal, { color: '#40C057' }]}>FREE</Text>
+        </Animated.View>
+
+        <Animated.View entering={FadeInDown.delay(300)} style={{ marginTop: 24 }}>
+          <Text style={styles.sectionLabel}>3. Amount & Verification</Text>
+          <View style={styles.customAmountBox}>
+            <Text style={styles.currencyLabel}>ETB</Text>
+            <TextInput
+              style={styles.amountInput}
+              value={amount}
+              onChangeText={setAmount}
+              keyboardType="numeric"
+              placeholder="0"
+              placeholderTextColor="#ADB5BD"
+            />
           </View>
-          <View style={styles.summaryDivider} />
-          <View style={styles.summaryRow}>
-            <Text style={[styles.summaryLabel, { fontFamily: 'Manrope-Bold', color: colors.onSurface }]}>Total</Text>
-            <Text style={[styles.summaryVal, { fontFamily: 'Manrope-ExtraBold', color: colors.primary, fontSize: 18 }]}>
-              ETB {parseFloat(amount || '0').toLocaleString()}
-            </Text>
+
+          <View style={styles.txBox}>
+            <Feather name="hash" size={20} color="#ADB5BD" style={{ marginRight: 12 }} />
+            <TextInput
+              style={styles.txInput}
+              value={transactionId}
+              onChangeText={setTransactionId}
+              placeholder="Enter Transaction ID from receipt"
+              placeholderTextColor="#ADB5BD"
+            />
           </View>
-        </View>
+          <Text style={styles.amountHint}>Your balance will be updated once an admin verifies the transaction ID.</Text>
+        </Animated.View>
 
       </ScrollView>
 
@@ -183,11 +169,11 @@ export default function TopUpScreen() {
           {loading ? (
             <View style={styles.loadingRow}>
               <ActivityIndicator color="#FFF" />
-              <Text style={styles.payBtnText}>Processing...</Text>
+              <Text style={styles.payBtnText}>Submitting...</Text>
             </View>
           ) : (
             <Text style={styles.payBtnText}>
-              Top Up ETB {parseFloat(amount || '0').toLocaleString()}
+              Submit ETB {parseFloat(amount || '0').toLocaleString()}
             </Text>
           )}
         </TouchableOpacity>
@@ -198,25 +184,14 @@ export default function TopUpScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#FFF' },
-  hero: { paddingHorizontal: 24, paddingTop: 64, paddingBottom: 40 },
-  backBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center', marginBottom: 24 },
-  heroLabel: { fontFamily: 'Inter-Bold', fontSize: 10, color: 'rgba(255,255,255,0.6)', letterSpacing: 2 },
-  heroBalance: { fontFamily: 'Manrope-ExtraBold', fontSize: 52, color: '#FFF', lineHeight: 60 },
-  heroSub: { fontFamily: 'Inter-Medium', fontSize: 14, color: 'rgba(255,255,255,0.6)', marginTop: 4 },
+  hero: { paddingHorizontal: 24, paddingTop: 64, paddingBottom: 40, borderBottomLeftRadius: 32, borderBottomRightRadius: 32 },
+  backBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center', marginBottom: 24 },
+  heroLabel: { fontFamily: 'Inter-Black', fontSize: 10, color: 'rgba(255,255,255,0.6)', letterSpacing: 2 },
+  heroBalance: { fontFamily: 'Manrope-ExtraBold', fontSize: 40, color: '#FFF', lineHeight: 50 },
+  heroSub: { fontFamily: 'Inter-Medium', fontSize: 13, color: 'rgba(255,255,255,0.6)', marginTop: 4 },
 
-  scrollContent: { padding: 24, paddingBottom: 120 },
-  sectionLabel: { fontFamily: 'Manrope-Bold', fontSize: 16, color: colors.onSurface, marginBottom: 16, marginTop: 8 },
-
-  quickAmounts: { flexDirection: 'row', gap: 10, marginBottom: 16 },
-  quickChip: { flex: 1, height: 44, borderRadius: radius.full, backgroundColor: '#F8F9FA', borderWidth: 1, borderColor: colors.glassBorder, alignItems: 'center', justifyContent: 'center' },
-  quickChipActive: { backgroundColor: colors.primary + '10', borderColor: colors.primary },
-  quickChipText: { fontFamily: 'Inter-Bold', fontSize: 14, color: '#6C757D' },
-  quickChipTextActive: { color: colors.primary },
-
-  customAmountBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F8F9FA', borderRadius: radius.xl, borderWidth: 1.5, borderColor: colors.primary, paddingHorizontal: 20, marginBottom: 8 },
-  currencyLabel: { fontFamily: 'Manrope-Bold', fontSize: 20, color: colors.primary, marginRight: 8 },
-  amountInput: { flex: 1, height: 64, fontFamily: 'Manrope-ExtraBold', fontSize: 32, color: colors.onSurface },
-  amountHint: { fontFamily: 'Inter-Medium', fontSize: 12, color: '#ADB5BD', marginBottom: 32 },
+  scrollContent: { padding: 24, paddingBottom: 140 },
+  sectionLabel: { fontFamily: 'Manrope-Bold', fontSize: 16, color: '#343A40', marginBottom: 16 },
 
   methodList: { gap: 12 },
   methodCard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#F8F9FA', padding: 16, borderRadius: radius.xl, borderWidth: 1, borderColor: colors.glassBorder },
@@ -230,14 +205,22 @@ const styles = StyleSheet.create({
   radioActive: { borderColor: colors.primary },
   radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
 
-  summaryCard: { marginTop: 32, backgroundColor: '#F8F9FA', borderRadius: radius.xl, padding: 20, borderWidth: 1, borderColor: colors.glassBorder },
-  summaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  summaryLabel: { fontFamily: 'Inter-Medium', fontSize: 14, color: '#6C757D' },
-  summaryVal: { fontFamily: 'Inter-SemiBold', fontSize: 14, color: colors.onSurface },
-  summaryDivider: { height: 1, backgroundColor: '#DEE2E6', marginVertical: 8 },
+  infoCard: { backgroundColor: '#E8F4F8', padding: 16, borderRadius: 16, borderWidth: 1, borderColor: '#D0EBF2' },
+  infoText: { fontFamily: 'Inter-Medium', fontSize: 13, color: '#005D9A', marginBottom: 12 },
+  accountBox: { backgroundColor: '#FFF', padding: 16, borderRadius: 12 },
+  accountName: { fontFamily: 'Inter-Bold', fontSize: 14, color: '#343A40', marginBottom: 4 },
+  accountNo: { fontFamily: 'Manrope-ExtraBold', fontSize: 24, color: colors.primary, letterSpacing: 1 },
 
-  footer: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: 24, paddingBottom: Platform.OS === 'ios' ? 44 : 24, backgroundColor: '#FFF', borderTopWidth: 1, borderTopColor: colors.glassBorder },
-  payBtn: { backgroundColor: colors.primary, height: 60, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', elevation: 6, shadowColor: colors.primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.25, shadowRadius: 10 },
+  customAmountBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F8F9FA', borderRadius: 16, borderWidth: 1, borderColor: '#E9ECEF', paddingHorizontal: 20, marginBottom: 12 },
+  currencyLabel: { fontFamily: 'Manrope-ExtraBold', fontSize: 20, color: '#868E96', marginRight: 12 },
+  amountInput: { flex: 1, height: 60, fontFamily: 'Manrope-ExtraBold', fontSize: 28, color: '#343A40' },
+  
+  txBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F8F9FA', borderRadius: 16, borderWidth: 1, borderColor: '#E9ECEF', paddingHorizontal: 20, marginBottom: 8 },
+  txInput: { flex: 1, height: 60, fontFamily: 'Inter-Medium', fontSize: 15, color: '#343A40' },
+  amountHint: { fontFamily: 'Inter-Medium', fontSize: 12, color: '#868E96', marginTop: 4, lineHeight: 18 },
+
+  footer: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: 24, paddingBottom: Platform.OS === 'ios' ? 44 : 24, backgroundColor: '#FFF' },
+  payBtn: { backgroundColor: colors.primary, height: 60, borderRadius: 20, alignItems: 'center', justifyContent: 'center', elevation: 8, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 12 },
   payBtnText: { fontFamily: 'Manrope-Bold', fontSize: 18, color: '#FFF' },
   loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
 })

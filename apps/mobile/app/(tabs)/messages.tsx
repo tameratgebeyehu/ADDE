@@ -76,7 +76,7 @@ function SellerQuickBar() {
     <Animated.View entering={FadeInDown.delay(100)} style={styles.quickBar}>
       <Feather name="zap" size={14} color={colors.primary} />
       <Text style={styles.quickBarText}>Quick Replies:</Text>
-      {['Available ✓', 'On my way 🚗', 'Sent 📦'].map(r => (
+      {['Available', 'On my way', 'Sent'].map(r => (
         <TouchableOpacity key={r} style={styles.quickChip}>
           <Text style={styles.quickChipText}>{r}</Text>
         </TouchableOpacity>

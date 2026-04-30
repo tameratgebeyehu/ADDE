@@ -10,7 +10,11 @@ import { colors, fontSizes, spacing, radius, ORDER_STATUS_CONFIG } from '@adde/u
 import { Feather } from '@expo/vector-icons'
 import { StatusBar } from 'expo-status-bar'
 import { LinearGradient } from 'expo-linear-gradient'
-import Animated, { FadeInUp, FadeInRight } from 'react-native-reanimated'
+import Animated, { FadeInUp, FadeInRight, FadeIn, FadeOut } from 'react-native-reanimated'
+import QRCode from 'react-native-qrcode-svg'
+import { Modal } from 'react-native'
+import { BlurView } from 'expo-blur'
+import { useEffect } from 'react'
 
 const { width } = Dimensions.get('window')
 
@@ -18,6 +22,7 @@ export default function OrderDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const profile = useAuthStore(state => state.profile)
   const [uploading, setUploading] = useState(false)
+  const [isLogisticsQRVisible, setIsLogisticsQRVisible] = useState(false)
 
   const { data: order, isLoading, refetch } = useQuery({
     queryKey: ['order', id],
@@ -107,6 +112,44 @@ export default function OrderDetailsScreen() {
       setUploading(false)
     }
   }
+  const openChat = async () => {
+    if (!order || !profile) return
+    
+    const sellerId = order.stores.owner_id
+    const buyerId = order.buyer_id
+
+    // 1. Try to find existing conversation for this order
+    const { data: existing } = await supabase
+      .from('conversations')
+      .select('id')
+      .eq('order_id', order.id)
+      .single()
+
+    if (existing) {
+      router.push(`/chat/${existing.id}`)
+      return
+    }
+
+    // 2. Create new conversation if none exists
+    const { data: created, error } = await supabase
+      .from('conversations')
+      .insert({
+        buyer_id: buyerId,
+        seller_id: sellerId,
+        order_id: order.id,
+        last_message: "Order coordination started",
+        last_message_at: new Date().toISOString()
+      })
+      .select('id')
+      .single()
+
+    if (error) {
+      Alert.alert('Error', 'Could not start chat.')
+      return
+    }
+
+    router.push(`/chat/${created.id}`)
+  }
 
   if (isLoading) return <View style={styles.centered}><ActivityIndicator size="large" color={colors.primary} /></View>
   if (!order) return null
@@ -169,7 +212,7 @@ export default function OrderDetailsScreen() {
               </View>
               <TouchableOpacity 
                 style={styles.qrActionBtn}
-                onPress={() => router.push(profile?.id === order.buyer_id ? `/handshake/generate?orderId=${order.id}` : `/handshake/scan?orderId=${order.id}`)}
+                onPress={() => router.push(profile?.id === order.buyer_id ? `/orders/${order.id}/handshake` : `/orders/scan-handshake`)}
               >
                 <Text style={styles.qrActionText}>
                   {profile?.id === order.buyer_id ? "Show My QR Code" : "Scan Buyer's QR"}
@@ -206,7 +249,7 @@ export default function OrderDetailsScreen() {
               </View>
               <Text style={styles.storeMeta}>Verified Merchant</Text>
             </View>
-            <TouchableOpacity style={styles.chatIconBtn} onPress={() => router.push(`/chat/${order.id}`)}>
+            <TouchableOpacity style={styles.chatIconBtn} onPress={openChat}>
               <Feather name="message-square" size={20} color={colors.primary} />
             </TouchableOpacity>
           </View>
@@ -240,6 +283,39 @@ export default function OrderDetailsScreen() {
           </View>
         </View>
 
+        {/* Live Courier Tracking */}
+        {(order.status === 'shipped' || order.status === 'delivered') && (
+          <Animated.View entering={FadeInUp} style={styles.trackingEntryCard}>
+            <View style={styles.trackingHeader}>
+              <View style={styles.trackingIconBg}>
+                <Feather name="map" size={20} color={colors.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.trackingTitle}>Live Order Tracking</Text>
+                <Text style={styles.trackingSubtitle}>Courier is currently en route to your location</Text>
+              </View>
+              <View style={styles.liveIndicator}>
+                <View style={styles.liveDot} />
+                <Text style={styles.liveText}>LIVE</Text>
+              </View>
+            </View>
+            
+            <View style={styles.trackingInfo}>
+              <View>
+                <Text style={styles.trackingLabel}>ESTIMATED ARRIVAL</Text>
+                <Text style={styles.trackingValue}>15 - 25 Mins</Text>
+              </View>
+              <TouchableOpacity 
+                style={styles.trackDetailsBtn}
+                onPress={() => router.push(`/order/tracking?id=${order.id}`)}
+              >
+                <Text style={styles.trackDetailsText}>Open Map</Text>
+                <Feather name="arrow-right" size={16} color={colors.primary} />
+              </TouchableOpacity>
+            </View>
+          </Animated.View>
+        )}
+
         {/* Delivery Address */}
         <View style={styles.sectionCard}>
           <Text style={styles.sectionLabel}>Delivery Address</Text>
@@ -249,13 +325,77 @@ export default function OrderDetailsScreen() {
           </View>
         </View>
 
+        {/* Logistics QR Pass Section */}
+        <Animated.View entering={FadeInUp} style={styles.logisticsQRCard}>
+           <View style={styles.logisticsQRHeader}>
+              <View style={styles.qrIconBg}>
+                 <Feather name="truck" size={20} color={colors.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                 <Text style={styles.logisticsQRTitle}>Hub Check-in Pass</Text>
+                 <Text style={styles.logisticsQRSubtitle}>Present this to the courier at regional hubs</Text>
+              </View>
+              <TouchableOpacity 
+                style={styles.showQRBtn}
+                onPress={() => setIsLogisticsQRVisible(true)}
+              >
+                 <Feather name="maximize" size={20} color={colors.primary} />
+              </TouchableOpacity>
+           </View>
+        </Animated.View>
+
         {/* Support */}
-        <TouchableOpacity style={styles.disputeBtn} onPress={() => Alert.alert('Help', 'Contacting support...')}>
-          <Feather name="help-circle" size={18} color={colors.onSurfaceVariant} />
-          <Text style={styles.disputeText}>Need help with this order?</Text>
+        <TouchableOpacity 
+          style={styles.disputeBtn} 
+          onPress={() => router.push(`/orders/${order.id}/dispute`)}
+        >
+          <Feather name="alert-circle" size={18} color="#E03131" />
+          <Text style={[styles.disputeText, { color: '#E03131' }]}>Report an issue / File a Dispute</Text>
         </TouchableOpacity>
 
       </ScrollView>
+
+      {/* Logistics QR Modal */}
+      <Modal
+        visible={isLogisticsQRVisible}
+        transparent
+        animationType="fade"
+      >
+        <BlurView intensity={90} tint="dark" style={styles.modalOverlay}>
+           <Animated.View entering={FadeIn} style={styles.qrModalContent}>
+              <View style={styles.qrModalHeader}>
+                 <Text style={styles.qrModalTitle}>Logistics ID</Text>
+                 <TouchableOpacity onPress={() => setIsLogisticsQRVisible(false)} style={styles.qrModalClose}>
+                    <Feather name="x" size={20} color="#FFF" />
+                 </TouchableOpacity>
+              </View>
+              
+              <View style={styles.qrContainer}>
+                 <View style={styles.qrFrame}>
+                    <QRCode
+                      value={`ADDE-${order.id}`}
+                      size={200}
+                      color="#000"
+                      backgroundColor="#FFF"
+                    />
+                 </View>
+                 <Text style={styles.qrOrderText}>ADDE-{order.id.slice(0, 12).toUpperCase()}</Text>
+              </View>
+
+              <View style={styles.qrInstructions}>
+                 <Feather name="info" size={16} color="rgba(255,255,255,0.6)" />
+                 <Text style={styles.qrInfoText}>Hub operators will scan this to confirm receipt and sorting of your parcel.</Text>
+              </View>
+
+              <TouchableOpacity 
+                onPress={() => setIsLogisticsQRVisible(false)}
+                style={styles.doneBtn}
+              >
+                 <Text style={styles.doneBtnText}>Done</Text>
+              </TouchableOpacity>
+           </Animated.View>
+        </BlurView>
+      </Modal>
     </View>
   )
 }
@@ -322,7 +462,43 @@ const styles = StyleSheet.create({
 
   addressRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   addressText: { flex: 1, fontFamily: 'Inter-Medium', fontSize: 14, color: colors.onSurface, lineHeight: 22 },
+  
+  trackingEntryCard: { backgroundColor: '#FFF', padding: 20, borderRadius: radius.xl, marginBottom: 16, borderWidth: 1, borderColor: colors.glassBorder },
+  trackingHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 },
+  trackingIconBg: { width: 40, height: 40, borderRadius: 10, backgroundColor: colors.primary + '15', alignItems: 'center', justifyContent: 'center' },
+  trackingTitle: { fontFamily: 'Manrope-Bold', fontSize: 16, color: colors.onSurface },
+  trackingSubtitle: { fontFamily: 'Inter-Regular', fontSize: 12, color: colors.onSurfaceVariant, marginTop: 2 },
+  trackingInfo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 16, borderTopWidth: 1, borderTopColor: '#F1F3F5' },
+  trackingLabel: { fontFamily: 'Inter-Black', fontSize: 9, color: '#ADB5BD', letterSpacing: 1 },
+  trackingValue: { fontFamily: 'Manrope-Bold', fontSize: 15, color: colors.onSurface, marginTop: 2 },
+  liveIndicator: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#EBFBEE', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
+  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#40C057' },
+  liveText: { fontFamily: 'Inter-Black', fontSize: 10, color: '#40C057', letterSpacing: 0.5 },
+  trackDetailsBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  trackDetailsText: { fontFamily: 'Inter-Bold', fontSize: 14, color: colors.primary },
 
   disputeBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 20 },
   disputeText: { fontFamily: 'Inter-Medium', fontSize: 14, color: colors.onSurfaceVariant },
+
+  // Logistics QR Card
+  logisticsQRCard: { backgroundColor: '#FFF', padding: 20, borderRadius: radius.xl, marginBottom: 16, borderWidth: 1, borderColor: colors.glassBorder },
+  logisticsQRHeader: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  qrIconBg: { width: 44, height: 44, borderRadius: 12, backgroundColor: colors.primary + '10', alignItems: 'center', justifyContent: 'center' },
+  logisticsQRTitle: { fontFamily: 'Manrope-Bold', fontSize: 16, color: colors.onSurface },
+  logisticsQRSubtitle: { fontFamily: 'Inter-Regular', fontSize: 12, color: colors.onSurfaceVariant, marginTop: 2 },
+  showQRBtn: { width: 44, height: 44, borderRadius: 12, backgroundColor: colors.primary + '10', alignItems: 'center', justifyContent: 'center' },
+
+  // QR Modal
+  modalOverlay: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 },
+  qrModalContent: { width: '100%', backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 32, padding: 32, borderWidht: 1, borderColor: 'rgba(255,255,255,0.1)' },
+  qrModalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 32 },
+  qrModalTitle: { fontFamily: 'Manrope-Bold', fontSize: 20, color: '#FFF' },
+  qrModalClose: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' },
+  qrContainer: { alignItems: 'center', marginBottom: 32 },
+  qrFrame: { padding: 20, backgroundColor: '#FFF', borderRadius: 24, marginBottom: 16 },
+  qrOrderText: { fontFamily: 'Inter-Bold', fontSize: 14, color: colors.primary, letterSpacing: 1 },
+  qrInstructions: { flexDirection: 'row', gap: 12, backgroundColor: 'rgba(255,255,255,0.05)', padding: 16, borderRadius: 16, marginBottom: 24 },
+  qrInfoText: { flex: 1, fontFamily: 'Inter-Medium', fontSize: 12, color: 'rgba(255,255,255,0.6)', lineHeight: 18 },
+  doneBtn: { backgroundColor: colors.primary, height: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  doneBtnText: { fontFamily: 'Manrope-Bold', fontSize: 16, color: '#FFF' },
 })

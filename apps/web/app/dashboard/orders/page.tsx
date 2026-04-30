@@ -13,6 +13,7 @@ import {
   Truck,
   Clock
 } from 'lucide-react';
+import Link from 'next/link';
 import { ORDER_STATUS_CONFIG } from '@adde/ui';
 
 export default function OrdersPage() {
@@ -174,9 +175,13 @@ export default function OrdersPage() {
                             </button>
                           </>
                         )}
-                        <button className="p-2 bg-white/5 text-foreground/60 rounded-lg hover:bg-white/10 hover:text-white transition-all">
+                        <Link 
+                          href={`/dashboard/orders/${order.id}`}
+                          className="p-2 bg-white/5 text-foreground/60 rounded-lg hover:bg-white/10 hover:text-white transition-all"
+                          title="View Details & Chat"
+                        >
                           <Eye size={16} />
-                        </button>
+                        </Link>
                       </div>
                     </td>
                   </tr>

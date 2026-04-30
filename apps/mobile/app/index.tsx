@@ -3,8 +3,11 @@ import { useAuthStore } from '@/store/auth.store'
 import { View, ActivityIndicator } from 'react-native'
 import { colors } from '@adde/ui'
 
+import { useSettingsStore } from '@/store/settings.store'
+
 export default function Index() {
   const { isAuthenticated, isLoading, profile } = useAuthStore()
+  const { hasOnboarded } = useSettingsStore()
 
   if (isLoading) {
     return (
@@ -12,6 +15,10 @@ export default function Index() {
         <ActivityIndicator size="large" color={colors.secondary} />
       </View>
     )
+  }
+
+  if (!hasOnboarded) {
+    return <Redirect href="/(onboarding)" />
   }
 
   if (!isAuthenticated) {

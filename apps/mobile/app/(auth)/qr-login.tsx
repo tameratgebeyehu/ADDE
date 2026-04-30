@@ -100,7 +100,7 @@ export default function QRLoginScreen() {
       if (error) throw error
 
       Alert.alert(
-        "✅ Desktop Connected",
+        "Desktop Connected",
         "You have successfully logged in on your desktop device.",
         [{ text: "Great", onPress: () => router.back() }]
       )

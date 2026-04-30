@@ -17,6 +17,7 @@ export default function ProfileSetupScreen() {
   const { user, setProfile } = useAuthStore()
   const [name, setName] = useState('')
   const [bio, setBio] = useState('')
+  const [referralCode, setReferralCode] = useState('')
   const [avatar, setAvatar] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
 
@@ -42,6 +43,23 @@ export default function ProfileSetupScreen() {
     setIsLoading(true)
 
     try {
+      // 1. Check referral code if provided
+      let referrerId = null
+      if (referralCode.trim()) {
+        const { data: referrer, error: refError } = await supabase
+          .from('profiles')
+          .select('id')
+          .eq('referral_code', referralCode.trim().toUpperCase())
+          .single()
+        
+        if (refError || !referrer) {
+          Alert.alert('Invalid Referral', 'The referral code you entered does not exist.')
+          setIsLoading(false)
+          return
+        }
+        referrerId = referrer.id
+      }
+
       let avatarUrl = null
       if (avatar) {
         const fileExt = avatar.split('.').pop()
@@ -78,6 +96,16 @@ export default function ProfileSetupScreen() {
         .single()
 
       if (error) throw error
+
+      // 2. Create referral record if applicable
+      if (referrerId) {
+        await supabase.from('referrals').insert({
+          referrer_id: referrerId,
+          referred_id: user!.id,
+          reward_amount: 50,
+          status: 'pending'
+        })
+      }
 
       setProfile(data)
       router.replace('/(tabs)')
@@ -157,6 +185,23 @@ export default function ProfileSetupScreen() {
                 />
               </View>
             </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Referral Code (Optional)</Text>
+              <View style={styles.inputWrapper}>
+                <Feather name="gift" size={20} color={colors.primary} style={styles.inputIcon} />
+                <TextInput
+                  style={styles.input}
+                  placeholder="e.g. ADDE50"
+                  placeholderTextColor="#ADB5BD"
+                  value={referralCode}
+                  onChangeText={setReferralCode}
+                  autoCapitalize="characters"
+                  selectionColor={colors.primary}
+                />
+              </View>
+              <Text style={styles.inputHint}>Enter a friend's code to get ETB 50 off your first order!</Text>
+            </View>
           </Animated.View>
         </ScrollView>
 
@@ -212,6 +257,7 @@ const styles = StyleSheet.create({
   input: { flex: 1, height: 60, fontFamily: 'Inter-Regular', fontSize: 16, color: colors.onSurface },
   textAreaWrapper: { alignItems: 'flex-start', paddingVertical: 16 },
   textArea: { height: 100 },
+  inputHint: { fontFamily: 'Inter-Medium', fontSize: 12, color: '#6C757D', marginLeft: 4, marginTop: -4 },
   
   footer: { padding: 32, paddingBottom: Platform.OS === 'ios' ? 48 : 32 },
   mainBtn: { height: 64, borderRadius: radius.full, overflow: 'hidden' },

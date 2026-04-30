@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert, ActivityIndicator, Platform, Dimensions } from 'react-native'
 import { router } from 'expo-router'
 import { useCartStore } from '@/store/cart.store'
@@ -17,23 +17,111 @@ export default function CheckoutScreen() {
   const { items, getTotal, clearCart } = useCartStore()
   const profile = useAuthStore(state => state.profile)
   
-  const [address, setAddress] = useState('')
+  const [address, setAddress] = useState<any>(null)
+  const [savedAddresses, setSavedAddresses] = useState<any[]>([])
   const [notes, setNotes] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [walletBalance, setWalletBalance] = useState<number | null>(null)
+  const [walletId, setWalletId] = useState<string | null>(null)
+  const [regions, setRegions] = useState<any[]>([])
+  const [proStores, setProStores] = useState<Set<string>>(new Set())
+  const [storeOwners, setStoreOwners] = useState<Record<string, string>>({})
+  const [selectedRegion, setSelectedRegion] = useState<any>(null)
+  const [loadingAddresses, setLoadingAddresses] = useState(true)
+  const [shippingMethod, setShippingMethod] = useState<'standard' | 'express' | 'pickup'>('standard')
+
+  const SHIPPING_METHODS = [
+    { id: 'standard', label: 'Standard', icon: 'truck', desc: '3-5 Business Days', fee: 0 },
+    { id: 'express', label: 'Express', icon: 'zap', desc: 'Same Day / 24h', fee: 150 },
+    { id: 'pickup', label: 'Pickup', icon: 'package', desc: 'In-store collection', fee: -50 },
+  ]
 
   const subtotal = getTotal()
-  const deliveryFee = items.length > 0 ? 150 : 0
-  const total = subtotal + deliveryFee
+  const zoneFee = selectedRegion ? Number(selectedRegion.base_fee) : 0
+  const methodSurcharge = SHIPPING_METHODS.find(m => m.id === shippingMethod)?.fee || 0
+  const deliveryFee = Math.max(0, zoneFee + methodSurcharge)
+  
+  // Pro Member Savings (Waive Platform Fee)
+  const platformFee = profile?.is_pro ? 0 : 25
+  const proDiscount = profile?.is_pro ? 25 : 0
+  const total = subtotal + deliveryFee + platformFee
+
+  const loadData = async () => {
+    if (!profile) return
+    
+    // Load Wallet
+    const { data: walletData } = await supabase.from('wallets').select('id, available_balance').eq('user_id', profile.id).single()
+    if (walletData) {
+      setWalletId(walletData.id)
+      setWalletBalance(walletData.available_balance || 0)
+    }
+
+    // Load Shipping Zones
+    const { data: regionData } = await supabase.from('shipping_zones').select('*').eq('is_active', true)
+    if (regionData) {
+      setRegions(regionData)
+    }
+
+    // Load Addresses
+    setLoadingAddresses(true)
+    const { data: addrData } = await supabase.from('addresses').select('*').eq('user_id', profile.id)
+    if (addrData) {
+      setSavedAddresses(addrData)
+      const defaultAddr = addrData.find(a => a.is_default) || addrData[0]
+      if (defaultAddr) {
+        setAddress(defaultAddr)
+        // Auto-select region from address
+        if (regionData) {
+          const region = regionData.find(r => r.id === defaultAddr.region_id)
+          if (region) setSelectedRegion(region)
+        }
+      }
+    }
+    setLoadingAddresses(false)
+
+    // Load Pro Status for Stores
+    const storeIds = Array.from(new Set(items.map(i => i.storeId)))
+    if (storeIds.length > 0) {
+      const { data: stores } = await supabase
+        .from('stores')
+        .select('id, owner_id, profiles:owner_id(is_pro)')
+        .in('id', storeIds)
+      
+      const proSet = new Set<string>()
+      const ownerMap: Record<string, string> = {}
+      stores?.forEach((s: any) => {
+        ownerMap[s.id] = s.owner_id
+        if (s.profiles?.is_pro) proSet.add(s.id)
+      })
+      setStoreOwners(ownerMap)
+      setProStores(proSet)
+    }
+  }
+
+  useEffect(() => { loadData() }, [profile])
 
   const handleCheckout = async () => {
-    if (!address.trim()) {
-      Alert.alert('Required', 'Please enter your delivery address.')
+    if (!address) {
+      Alert.alert('Required', 'Please select a delivery address.')
+      return
+    }
+
+    if (walletBalance === null || walletId === null) {
+      Alert.alert('Loading', 'Please wait while we check your wallet balance.')
+      return
+    }
+
+    if (walletBalance < total) {
+      Alert.alert('Insufficient Funds', 'You do not have enough funds in your ADDE Wallet. Please top up your wallet to proceed.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Top Up', onPress: () => router.push('/wallet/topup') }
+      ])
       return
     }
 
     setIsSubmitting(true)
     try {
-      // Group by store
+      // 1. Group Orders by Store
       const groups = items.reduce((acc, item) => {
         if (!acc[item.storeId]) acc[item.storeId] = []
         acc[item.storeId].push(item)
@@ -46,17 +134,19 @@ export default function CheckoutScreen() {
         const storeSubtotal = storeItems.reduce((sum, item) => sum + item.product.price * item.quantity, 0)
         const feeShare = Math.floor(deliveryFee / storeCount)
 
+        // Status is 'confirmed' because payment is held in escrow
         const { data: orderData, error: orderError } = await supabase
           .from('orders')
           .insert({
             buyer_id: profile!.id,
             store_id: storeId,
+            shipping_zone_id: selectedRegion?.id,
             subtotal: storeSubtotal,
-            delivery_fee: feeShare,
+            shipping_fee: feeShare,
             total: storeSubtotal + feeShare,
-            delivery_address: address.trim(),
+            delivery_address: address.full_address,
             notes: notes.trim(),
-            status: 'pending'
+            status: 'confirmed'
           })
           .select('id').single()
 
@@ -69,11 +159,23 @@ export default function CheckoutScreen() {
           unit_price: item.product.price,
           total_price: item.product.price * item.quantity
         })))
+
+        // Create Secure Escrow
+        const sellerId = storeOwners[storeId]
+        if (!sellerId) throw new Error('Seller information missing')
+
+        const { error: escrowError } = await supabase.rpc('create_escrow', {
+          p_order_id: orderData.id,
+          p_seller_id: sellerId,
+          p_amount: storeSubtotal + feeShare
+        })
+
+        if (escrowError) throw escrowError
       }
 
       clearCart()
       router.replace('/(tabs)/orders')
-      Alert.alert('Order Placed!', 'Your order is pending. Please proceed to payment details in the Orders tab.')
+      Alert.alert('Payment Successful!', 'Your payment is held in secure escrow. Please generate your pickup QR when meeting the seller.')
     } catch (error: any) {
       Alert.alert('Checkout Failed', error.message)
     } finally {
@@ -94,28 +196,86 @@ export default function CheckoutScreen() {
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         
-        <Animated.View entering={FadeInDown.delay(100)} style={styles.section}>
           <View style={styles.sectionHeader}>
             <View style={styles.iconBox}>
               <Feather name="map-pin" size={18} color={colors.primary} />
             </View>
             <Text style={styles.sectionTitle}>Delivery Address</Text>
+            <TouchableOpacity style={styles.editBtn} onPress={() => router.push('/checkout/addresses')}>
+              <Text style={styles.editBtnText}>Manage</Text>
+            </TouchableOpacity>
           </View>
-          <View style={styles.inputWrapper}>
-            <TextInput
-              style={styles.addressInput}
-              placeholder="Enter your exact location (e.g. Bole, Mickey Leland St)"
-              placeholderTextColor="#ADB5BD"
-              value={address}
-              onChangeText={setAddress}
-              multiline
-              numberOfLines={2}
-            />
+          
+          {loadingAddresses ? (
+            <ActivityIndicator size="small" color={colors.primary} />
+          ) : savedAddresses.length === 0 ? (
+            <TouchableOpacity style={styles.emptyAddressBox} onPress={() => router.push('/checkout/addresses')}>
+              <Feather name="plus" size={20} color={colors.primary} />
+              <Text style={styles.emptyAddressText}>Add Delivery Address</Text>
+            </TouchableOpacity>
+          ) : (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.addressScroll}>
+              {savedAddresses.map(addr => (
+                <TouchableOpacity
+                  key={addr.id}
+                  style={[styles.addressChip, address?.id === addr.id && styles.addressChipActive]}
+                  onPress={() => {
+                    setAddress(addr)
+                    const region = regions.find(r => r.id === addr.region_id)
+                    if (region) setSelectedRegion(region)
+                  }}
+                >
+                  <View style={styles.chipHeader}>
+                    <Text style={[styles.chipLabel, address?.id === addr.id && styles.chipTextActive]}>{addr.label}</Text>
+                    {address?.id === addr.id && <Feather name="check-circle" size={14} color="#FFF" />}
+                  </View>
+                  <Text style={[styles.chipText, address?.id === addr.id && styles.chipTextActive]} numberOfLines={1}>{addr.full_address}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          )}
+
+          {selectedRegion && (
+            <View style={styles.regionInfo}>
+              <Feather name="info" size={12} color="#6C757D" />
+              <Text style={styles.regionInfoText}>
+                {selectedRegion.name} Zone • Base Rate ETB {selectedRegion.base_fee}
+              </Text>
+            </View>
+          )}
+        </Animated.View>
+
+        <Animated.View entering={FadeInDown.delay(100)} style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <View style={styles.iconBox}>
+              <Feather name="truck" size={18} color={colors.primary} />
+            </View>
+            <Text style={styles.sectionTitle}>Shipping Method</Text>
           </View>
-          <TouchableOpacity style={styles.locationAction}>
-            <Feather name="navigation" size={14} color={colors.primary} />
-            <Text style={styles.locationText}>Use current location</Text>
-          </TouchableOpacity>
+          
+          <View style={styles.methodGrid}>
+            {SHIPPING_METHODS.map((method) => {
+              const isActive = shippingMethod === method.id
+              return (
+                <TouchableOpacity
+                  key={method.id}
+                  style={[styles.methodCard, isActive && styles.methodCardActive]}
+                  onPress={() => setShippingMethod(method.id as any)}
+                >
+                  <View style={[styles.methodIcon, isActive && { backgroundColor: '#FFF' }]}>
+                    <Feather name={method.icon as any} size={18} color={isActive ? colors.primary : '#ADB5BD'} />
+                  </View>
+                  <Text style={[styles.methodLabel, isActive && { color: '#FFF' }]}>{method.label}</Text>
+                  <Text style={[styles.methodDesc, isActive && { color: 'rgba(255,255,255,0.8)' }]}>{method.desc}</Text>
+                  {method.fee !== 0 && (
+                    <Text style={[styles.methodFee, isActive && { color: '#FFF' }]}>
+                      {method.fee > 0 ? `+ETB ${method.fee}` : `-ETB ${Math.abs(method.fee)}`}
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              )
+            })}
+          </View>
         </Animated.View>
 
         <Animated.View entering={FadeInDown.delay(200)} style={styles.section}>
@@ -127,9 +287,23 @@ export default function CheckoutScreen() {
           </View>
           {items.map((item, idx) => (
             <View key={idx} style={styles.orderItem}>
-              <Image source={{ uri: item.product.images?.[0] }} style={styles.itemImg} />
+              <View>
+                <Image source={{ uri: item.product.images?.[0] }} style={styles.itemImg} />
+                {proStores.has(item.storeId) && (
+                  <View style={styles.proBadgeMini}>
+                    <Feather name="shield" size={8} color="#FFF" />
+                  </View>
+                )}
+              </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.itemName} numberOfLines={1}>{item.product.title}</Text>
+                <View style={styles.itemHeader}>
+                  <Text style={styles.itemName} numberOfLines={1}>{item.product.title}</Text>
+                  {proStores.has(item.storeId) && (
+                    <View style={styles.proLabel}>
+                      <Text style={styles.proLabelText}>PRO</Text>
+                    </View>
+                  )}
+                </View>
                 <Text style={styles.itemQty}>Qty: {item.quantity}</Text>
               </View>
               <Text style={styles.itemPrice}>ETB {(item.product.price * item.quantity).toLocaleString()}</Text>
@@ -158,12 +332,43 @@ export default function CheckoutScreen() {
             <Text style={styles.priceLabel}>Delivery Fee</Text>
             <Text style={styles.priceVal}>ETB {deliveryFee.toLocaleString()}</Text>
           </View>
+          <View style={styles.priceRow}>
+            <Text style={styles.priceLabel}>Platform Fee</Text>
+            <Text style={[styles.priceVal, profile?.is_pro && { textDecorationLine: 'line-through', opacity: 0.5 }]}>
+              ETB 25
+            </Text>
+          </View>
+          {profile?.is_pro && (
+            <View style={styles.priceRow}>
+              <Text style={[styles.priceLabel, { color: colors.primary, fontWeight: 'bold' }]}>Pro Member Discount</Text>
+              <Text style={[styles.priceVal, { color: colors.primary }]}>-ETB 25</Text>
+            </View>
+          )}
           <View style={styles.priceDivider} />
           <View style={styles.totalRow}>
             <Text style={styles.totalLabel}>Total Payable</Text>
             <Text style={styles.totalVal}>ETB {total.toLocaleString()}</Text>
           </View>
+          <View style={styles.priceDivider} />
+          <View style={styles.priceRow}>
+            <Text style={styles.priceLabel}>Your Wallet Balance</Text>
+            {walletBalance === null ? (
+              <ActivityIndicator size="small" color={colors.primary} />
+            ) : (
+              <Text style={[styles.priceVal, walletBalance < total ? { color: colors.error } : { color: '#40C057' }]}>
+                ETB {walletBalance.toLocaleString()}
+              </Text>
+            )}
+          </View>
+          </View>
         </View>
+
+        {profile?.is_pro && (
+          <Animated.View entering={FadeInDown.delay(400)} style={styles.proSavingsBanner}>
+             <Feather name="zap" size={16} color="#FFF" />
+             <Text style={styles.proSavingsText}>You saved ETB 25 with your ADDE Pro membership!</Text>
+          </Animated.View>
+        )}
 
         <View style={styles.notesSection}>
           <Text style={styles.notesLabel}>Notes for Seller (Optional)</Text>
@@ -211,12 +416,31 @@ const styles = StyleSheet.create({
   section: { marginBottom: 32 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 },
   iconBox: { width: 36, height: 36, borderRadius: 10, backgroundColor: colors.primary + '10', alignItems: 'center', justifyContent: 'center' },
-  sectionTitle: { fontFamily: 'Manrope-Bold', fontSize: 17, color: colors.onSurface },
+  sectionTitle: { flex: 1, fontFamily: 'Manrope-Bold', fontSize: 17, color: colors.onSurface },
+  editBtn: { paddingVertical: 4, paddingHorizontal: 12, borderRadius: 14, backgroundColor: colors.primary + '10' },
+  editBtnText: { fontFamily: 'Inter-Bold', fontSize: 12, color: colors.primary },
+
+  emptyAddressBox: { height: 60, borderRadius: radius.xl, borderStyle: 'dashed', borderWidth: 2, borderColor: colors.primary + '30', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 },
+  emptyAddressText: { fontFamily: 'Inter-Bold', fontSize: 14, color: colors.primary },
   
-  inputWrapper: { backgroundColor: '#F8F9FA', borderRadius: radius.xl, borderWidth: 1, borderColor: colors.glassBorder, padding: 16 },
-  addressInput: { fontFamily: 'Inter-Regular', fontSize: 15, color: colors.onSurface, minHeight: 60 },
-  locationAction: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12, marginLeft: 4 },
-  locationText: { fontFamily: 'Inter-Bold', fontSize: 13, color: colors.primary },
+  addressScroll: { marginHorizontal: -4 },
+  addressChip: { width: 180, backgroundColor: '#F8F9FA', borderRadius: radius.xl, padding: 16, marginRight: 12, borderWidth: 1, borderColor: colors.glassBorder },
+  addressChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  chipHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
+  chipLabel: { fontFamily: 'Inter-Bold', fontSize: 13, color: colors.onSurface },
+  chipText: { fontFamily: 'Inter-Medium', fontSize: 12, color: '#6C757D' },
+  chipTextActive: { color: '#FFF' },
+
+  regionInfo: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12, marginLeft: 4 },
+  regionInfoText: { fontFamily: 'Inter-Medium', fontSize: 12, color: '#6C757D' },
+
+  methodGrid: { flexDirection: 'row', gap: 10 },
+  methodCard: { flex: 1, backgroundColor: '#F8F9FA', borderRadius: radius.xl, padding: 14, borderWidth: 1, borderColor: colors.glassBorder },
+  methodCardActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  methodIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: '#FFF', alignItems: 'center', justifyContent: 'center', marginBottom: 10, elevation: 1 },
+  methodLabel: { fontFamily: 'Inter-Bold', fontSize: 13, color: colors.onSurface, marginBottom: 2 },
+  methodDesc: { fontFamily: 'Inter-Medium', fontSize: 10, color: '#ADB5BD' },
+  methodFee: { fontFamily: 'Inter-Bold', fontSize: 11, color: colors.primary, marginTop: 6 },
   
   orderItem: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 },
   itemImg: { width: 50, height: 50, borderRadius: 8, backgroundColor: '#F1F3F5' },
@@ -250,4 +474,12 @@ const styles = StyleSheet.create({
   btnPriceTag: { backgroundColor: 'rgba(255,255,255,0.2)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
   btnPriceText: { fontFamily: 'Inter-Bold', fontSize: 14, color: '#FFF' },
   btnDisabled: { opacity: 0.6 },
+
+  proBadgeMini: { position: 'absolute', bottom: -2, right: -2, backgroundColor: colors.primary, width: 16, height: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#FFF' },
+  itemHeader: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  proLabel: { backgroundColor: colors.primary + '15', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 4 },
+  proLabelText: { fontSize: 8, fontFamily: 'Inter-Black', color: colors.primary },
+  
+  proSavingsBanner: { backgroundColor: colors.primary, padding: 12, borderRadius: radius.lg, flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 32 },
+  proSavingsText: { color: '#FFF', fontFamily: 'Inter-Bold', fontSize: 12 },
 })

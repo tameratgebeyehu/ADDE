@@ -5,6 +5,9 @@ import { router } from 'expo-router'
 import { Feather } from '@expo/vector-icons'
 import { colors, radius } from '@adde/ui'
 import { Product } from '@adde/supabase'
+import { useWishlistStore } from '@/store/wishlist.store'
+import { useAuthStore } from '@/store/auth.store'
+import * as Haptics from 'expo-haptics'
 
 const { width } = Dimensions.get('window')
 const CARD_WIDTH = (width - 48) / 2
@@ -15,8 +18,17 @@ interface ProductCardProps {
 }
 
 export const ProductCard = memo(({ product, variant = 'grid' }: ProductCardProps) => {
+  const profile = useAuthStore(state => state.profile)
+  const { toggleWishlist, isInWishlist } = useWishlistStore()
+  const isFavorite = isInWishlist(product.id)
+
   const handlePress = () => {
     router.push(`/product/${product.id}`)
+  }
+
+  const handleToggleWishlist = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+    await toggleWishlist(product.id, profile?.id)
   }
 
   return (
@@ -32,6 +44,17 @@ export const ProductCard = memo(({ product, variant = 'grid' }: ProductCardProps
           contentFit="cover"
           transition={200}
         />
+        <TouchableOpacity 
+          style={styles.favBtn} 
+          onPress={handleToggleWishlist}
+          activeOpacity={0.7}
+        >
+          <Feather 
+            name={isFavorite ? "heart" : "heart"} 
+            size={16} 
+            color={isFavorite ? colors.primary : "#ADB5BD"} 
+          />
+        </TouchableOpacity>
         {product.stores?.is_verified && (
           <View style={styles.verifiedBadge}>
             <Feather name="check" size={8} color="#FFF" />
@@ -87,7 +110,7 @@ const styles = StyleSheet.create({
   },
   verifiedBadge: {
     position: 'absolute',
-    top: 8,
+    bottom: 8,
     right: 8,
     width: 16,
     height: 16,
@@ -97,6 +120,22 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 1.5,
     borderColor: '#FFF',
+  },
+  favBtn: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#FFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
   },
   content: {
     padding: 12,

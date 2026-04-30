@@ -9,30 +9,50 @@ import { Feather } from '@expo/vector-icons'
 import { LinearGradient } from 'expo-linear-gradient'
 
 export default function FlashSalesScreen() {
-  const [timeLeft, setTimeLeft] = useState('04:22:15')
+  const [timeLeft, setTimeLeft] = useState('')
 
-  const { data: products, isLoading } = useQuery({
-    queryKey: ['products', 'flash-sales'],
+  const { data: flashSales, isLoading } = useQuery({
+    queryKey: ['flash-sales'],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('products')
-        .select('*, stores(name, is_verified)')
-        .eq('is_active', true)
-        .order('price', { ascending: true })
-        .limit(10)
+        .from('flash_sales')
+        .select(`
+          *,
+          products (*, stores(name, is_verified))
+        `)
+        .eq('status', 'active')
+        .order('end_time', { ascending: true })
       
       if (error) throw error
       return data
     }
   })
 
-  // Timer logic (mock)
   useEffect(() => {
-    const timer = setInterval(() => {
-      // Mock logic to decrement time
+    if (!flashSales?.[0]) return
+
+    const interval = setInterval(() => {
+      const end = new Date(flashSales[0].end_time).getTime()
+      const now = new Date().getTime()
+      const diff = end - now
+
+      if (diff <= 0) {
+        setTimeLeft('00:00:00')
+        clearInterval(interval)
+        return
+      }
+
+      const h = Math.floor(diff / (1000 * 60 * 60))
+      const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60))
+      const s = Math.floor((diff % (1000 * 60)) / 1000)
+
+      setTimeLeft(
+        `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`
+      )
     }, 1000)
-    return () => clearInterval(timer)
-  }, [])
+
+    return () => clearInterval(interval)
+  }, [flashSales])
 
   return (
     <View style={styles.container}>
@@ -71,31 +91,36 @@ export default function FlashSalesScreen() {
           <ActivityIndicator color={colors.secondary} style={{ marginTop: spacing[10] }} />
         ) : (
           <View style={styles.grid}>
-            {products?.map((item) => (
-              <TouchableOpacity 
-                key={item.id} 
-                style={styles.card}
-                onPress={() => router.push(`/product/${item.id}`)}
-              >
-                <View style={styles.imageContainer}>
-                  <Image source={{ uri: item.images?.[0] }} style={styles.image} contentFit="cover" />
-                  <View style={styles.discountBadge}>
-                    <Text style={styles.discountText}>-40%</Text>
+            {flashSales?.map((sale) => {
+              const item = sale.products
+              const discountPercent = Math.round(((item.price - sale.discount_price) / item.price) * 100)
+              
+              return (
+                <TouchableOpacity 
+                  key={sale.id} 
+                  style={styles.card}
+                  onPress={() => router.push(`/product/${item.id}`)}
+                >
+                  <View style={styles.imageContainer}>
+                    <Image source={{ uri: item.images?.[0] }} style={styles.image} contentFit="cover" />
+                    <View style={styles.discountBadge}>
+                      <Text style={styles.discountText}>-{discountPercent}%</Text>
+                    </View>
                   </View>
-                </View>
-                <View style={styles.info}>
-                  <Text style={styles.productTitle} numberOfLines={1}>{item.title}</Text>
-                  <View style={styles.priceRow}>
-                    <Text style={styles.price}>ETB {item.price.toLocaleString()}</Text>
-                    <Text style={styles.oldPrice}>ETB {(item.price * 1.4).toLocaleString()}</Text>
+                  <View style={styles.info}>
+                    <Text style={styles.productTitle} numberOfLines={1}>{item.title}</Text>
+                    <View style={styles.priceRow}>
+                      <Text style={styles.price}>ETB {sale.discount_price.toLocaleString()}</Text>
+                      <Text style={styles.oldPrice}>ETB {item.price.toLocaleString()}</Text>
+                    </View>
+                    <View style={styles.progressContainer}>
+                      <View style={[styles.progressFill, { width: '85%' }]} />
+                    </View>
+                    <Text style={styles.progressText}>Limited Stock</Text>
                   </View>
-                  <View style={styles.progressContainer}>
-                    <View style={[styles.progressFill, { width: '70%' }]} />
-                  </View>
-                  <Text style={styles.progressText}>70% Claimed</Text>
-                </View>
-              </TouchableOpacity>
-            ))}
+                </TouchableOpacity>
+              )
+            })}
           </View>
         )}
       </ScrollView>

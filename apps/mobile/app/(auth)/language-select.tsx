@@ -1,82 +1,99 @@
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native'
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Dimensions } from 'react-native'
 import { router } from 'expo-router'
-import { colors, fontSizes, spacing, radius } from '@adde/ui'
+import { useSettingsStore } from '@/store/settings.store'
+import { i18n } from '@/lib/i18n'
+import { colors, radius, spacing, fontSizes } from '@adde/ui'
 import { Feather } from '@expo/vector-icons'
 import { StatusBar } from 'expo-status-bar'
-import { useState } from 'react'
+import Animated, { FadeInDown, FadeInUp, SlideInRight } from 'react-native-reanimated'
+import { LinearGradient } from 'expo-linear-gradient'
+
+const { width } = Dimensions.get('window')
 
 const LANGUAGES = [
-  { id: 'am', name: 'አማርኛ', native: 'Amharic', icon: 'type' },
-  { id: 'en', name: 'English', native: 'English', icon: 'globe' },
-  { id: 'or', name: 'Afaan Oromoo', native: 'Oromo', icon: 'message-square' },
-  { id: 'tg', name: 'ትግርኛ', native: 'Tigrinya', icon: 'edit-3' },
+  { id: 'en', name: 'English', native: 'English', icon: 'globe' as const },
+  { id: 'am', name: 'Amharic', native: 'አማርኛ', icon: 'flag' as const },
+  { id: 'om', name: 'Afan Oromo', native: 'Oromiffa', icon: 'flag' as const, comingSoon: true },
+  { id: 'ti', name: 'Tigrinya', native: 'ትግርኛ', icon: 'flag' as const, comingSoon: true },
 ]
 
 export default function LanguageSelectScreen() {
-  const [selected, setSelected] = useState('en')
+  const { language, setLanguage } = useSettingsStore()
 
-  const handleContinue = () => {
-    // In a real app, we'd save this to a global state or AsyncStorage
-    router.push('/(auth)/welcome')
+  const handleSelect = (lang: string) => {
+    if (lang === 'om' || lang === 'ti') return
+    setLanguage(lang as 'en' | 'am')
+    router.replace('/(auth)/welcome')
   }
 
   return (
     <View style={styles.container}>
       <StatusBar style="light" />
+      <LinearGradient
+        colors={[colors.background, '#0a1a13', '#050a08']}
+        style={StyleSheet.absoluteFill}
+      />
       
       <View style={styles.header}>
-        <View style={styles.logoCircle}>
-          <Text style={styles.logoChar}>አ</Text>
-        </View>
-        <Text style={styles.title}>Select Language</Text>
-        <Text style={styles.subtitle}>Choose your preferred language to continue with ADDE</Text>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+          <Feather name="arrow-left" size={24} color={colors.foreground} />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Language</Text>
+        <View style={{ width: 44 }} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.content}>
-        {LANGUAGES.map((lang) => (
-          <TouchableOpacity
-            key={lang.id}
-            style={[
-              styles.langCard,
-              selected === lang.id && styles.langCardSelected
-            ]}
-            onPress={() => setSelected(lang.id)}
-            activeOpacity={0.7}
-          >
-            <View style={[
-              styles.iconContainer,
-              selected === lang.id && styles.iconContainerSelected
-            ]}>
-              <Feather 
-                name={lang.icon as any} 
-                size={24} 
-                color={selected === lang.id ? colors.onPrimaryContainer : colors.onSurfaceVariant} 
-              />
-            </View>
-            <View style={styles.langInfo}>
-              <Text style={[
-                styles.langName,
-                selected === lang.id && styles.langNameSelected
-              ]}>
-                {lang.name}
-              </Text>
-              <Text style={styles.langNative}>{lang.native}</Text>
-            </View>
-            {selected === lang.id && (
-              <View style={styles.checkCircle}>
-                <Feather name="check" size={16} color={colors.onPrimary} />
-              </View>
-            )}
-          </TouchableOpacity>
-        ))}
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <Animated.View entering={FadeInDown.delay(100)} style={styles.intro}>
+          <Text style={styles.title}>Choose your {"\n"}Language</Text>
+          <Text style={styles.subtitle}>Select the language you want to use ADDE in. You can change this later.</Text>
+        </Animated.View>
+
+        <View style={styles.list}>
+          {LANGUAGES.map((lang, index) => (
+            <Animated.View 
+              key={lang.id} 
+              entering={FadeInUp.delay(200 + index * 100).springify()}
+            >
+              <TouchableOpacity 
+                style={[
+                  styles.langCard, 
+                  language === lang.id && styles.langCardActive,
+                  lang.comingSoon && styles.langCardDisabled
+                ]}
+                onPress={() => handleSelect(lang.id)}
+                disabled={lang.comingSoon}
+              >
+                <View style={styles.langInfo}>
+                  <View style={[styles.iconBox, language === lang.id && styles.iconBoxActive]}>
+                    <Feather name={lang.icon} size={24} color={language === lang.id ? '#FFF' : colors.foreground + '60'} />
+                  </View>
+                  <View>
+                    <View style={styles.nameRow}>
+                      <Text style={[styles.langName, lang.comingSoon && styles.disabledText]}>{lang.name}</Text>
+                      {lang.comingSoon && (
+                        <View style={styles.comingSoonBadge}>
+                          <Text style={styles.comingSoonText}>SOON</Text>
+                        </View>
+                      )}
+                    </View>
+                    <Text style={[styles.langNative, lang.comingSoon && styles.disabledText]}>{lang.native}</Text>
+                  </View>
+                </View>
+                
+                {language === lang.id && !lang.comingSoon && (
+                  <Animated.View entering={FadeInDown}>
+                    <Feather name="check-circle" size={24} color={colors.accent} />
+                  </Animated.View>
+                )}
+              </TouchableOpacity>
+            </Animated.View>
+          ))}
+        </View>
       </ScrollView>
 
-      <View style={styles.footer}>
-        <TouchableOpacity style={styles.primaryBtn} onPress={handleContinue}>
-          <Text style={styles.primaryBtnText}>Continue</Text>
-          <Feather name="arrow-right" size={20} color={colors.onPrimary} />
-        </TouchableOpacity>
-      </View>
+      <Animated.View entering={FadeInUp.delay(600)} style={styles.footer}>
+        <Text style={styles.footerText}>ADDE supports major Ethiopian languages to bridge the gap in digital commerce.</Text>
+      </Animated.View>
     </View>
   )
 }
@@ -84,108 +101,57 @@ export default function LanguageSelectScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   header: { 
-    paddingTop: spacing[20], 
-    paddingHorizontal: spacing[8], 
-    alignItems: 'center',
-    marginBottom: spacing[10]
+    paddingTop: 60, 
+    paddingHorizontal: 24, 
+    paddingBottom: 20, 
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    justifyContent: 'space-between' 
   },
-  logoCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: radius.full,
-    backgroundColor: colors.primaryContainer,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing[6],
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
+  backBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.05)', alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { fontFamily: 'Manrope-Bold', fontSize: 18, color: colors.foreground },
+
+  content: { padding: 24 },
+  intro: { marginBottom: 40 },
+  title: { fontFamily: 'Manrope-ExtraBold', fontSize: 32, color: colors.foreground, lineHeight: 40 },
+  subtitle: { fontFamily: 'Inter-Medium', fontSize: 15, color: colors.foreground + '60', marginTop: 12, lineHeight: 22 },
+
+  list: { gap: 16 },
+  langCard: { 
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    justifyContent: 'space-between', 
+    backgroundColor: 'rgba(255,255,255,0.03)', 
+    padding: 18, 
+    borderRadius: radius.xl, 
+    borderWidth: 1, 
+    borderColor: 'rgba(255,255,255,0.08)' 
   },
-  logoChar: {
-    fontFamily: 'Manrope-Bold',
-    fontSize: 32,
-    color: colors.secondaryFixed,
+  langCardActive: { 
+    borderColor: colors.accent + '40', 
+    backgroundColor: colors.accent + '10',
   },
-  title: {
-    fontFamily: 'Manrope-Bold',
-    fontSize: 28,
-    color: colors.onSurface,
-    marginBottom: spacing[2],
-  },
-  subtitle: {
-    fontFamily: 'Inter-Regular',
-    fontSize: fontSizes.bodyMd,
-    color: colors.onSurfaceVariant,
-    textAlign: 'center',
-    lineHeight: 22,
-  },
-  
-  content: { paddingHorizontal: spacing[6], paddingBottom: spacing[10] },
-  langCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surfaceContainer,
-    padding: spacing[5],
-    borderRadius: radius.xl,
-    marginBottom: spacing[4],
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-  },
-  langCardSelected: {
-    borderColor: colors.primary,
-    backgroundColor: colors.surfaceContainerHigh,
-  },
-  iconContainer: {
-    width: 52,
-    height: 52,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surfaceContainerHighest,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: spacing[4],
-  },
-  iconContainerSelected: {
-    backgroundColor: colors.primaryContainer,
-  },
-  langInfo: { flex: 1 },
-  langName: {
-    fontFamily: 'Manrope-Bold',
-    fontSize: fontSizes.titleMd,
-    color: colors.onSurface,
-  },
-  langNameSelected: {
-    color: colors.primary,
-  },
-  langNative: {
-    fontFamily: 'Inter-Regular',
-    fontSize: fontSizes.bodySm,
-    color: colors.onSurfaceVariant,
-    marginTop: 2,
-  },
-  checkCircle: {
-    width: 28,
-    height: 28,
-    borderRadius: radius.full,
-    backgroundColor: colors.primary,
+  langInfo: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  iconBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.05)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  
-  footer: {
-    padding: spacing[6],
-    paddingBottom: spacing[10],
+  iconBoxActive: {
+    backgroundColor: colors.accent,
   },
-  primaryBtn: {
-    backgroundColor: colors.primary,
-    height: 60,
-    borderRadius: radius.full,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing[2],
-  },
-  primaryBtnText: {
-    fontFamily: 'Manrope-Bold',
-    fontSize: fontSizes.titleMd,
-    color: colors.onPrimary,
-  },
+  langName: { fontFamily: 'Inter-Bold', fontSize: 17, color: colors.foreground },
+  langNative: { fontFamily: 'Inter-Medium', fontSize: 13, color: colors.foreground + '40', marginTop: 2 },
+
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  comingSoonBadge: { backgroundColor: 'rgba(255,255,255,0.05)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
+  comingSoonText: { fontSize: 9, fontFamily: 'Inter-Black', color: colors.foreground + '30' },
+  langCardDisabled: { opacity: 0.5 },
+  disabledText: { color: colors.foreground + '40' },
+
+  footer: { padding: 40, alignItems: 'center' },
+  footerText: { textAlign: 'center', fontFamily: 'Inter-Medium', fontSize: 12, color: colors.foreground + '40', lineHeight: 18 },
 })

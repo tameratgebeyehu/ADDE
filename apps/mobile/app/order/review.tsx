@@ -39,7 +39,7 @@ export default function OrderReviewScreen() {
 
       await supabase.from('orders').update({ status: 'completed' }).eq('id', orderId)
 
-      Alert.alert('🌟 Review Submitted!', 'Your feedback helps keep ADDE a trusted marketplace.', [
+      Alert.alert('Review Submitted!', 'Your feedback helps keep ADDE a trusted marketplace.', [
         { text: 'Back to Orders', onPress: () => router.replace('/(tabs)/orders') },
       ])
     } catch (e: any) {

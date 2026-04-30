@@ -9,22 +9,26 @@ import { Feather } from '@expo/vector-icons'
 import { StatusBar } from 'expo-status-bar'
 import { LinearGradient } from 'expo-linear-gradient'
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated'
+import { supabase } from '@/lib/supabase'
+import { useAuthStore } from '@/store/auth.store'
+import { i18n } from '@/lib/i18n'
 
 const { width } = Dimensions.get('window')
 
 const PLANS = [
   {
     id: 'free',
-    name: 'Free',
+    name: 'Explorer',
     price: 0,
     color: '#ADB5BD',
     accentBg: '#F8F9FA',
     icon: 'user' as const,
     tag: null,
     features: [
-      { text: 'Up to 5 active listings', ok: true },
+      { text: 'Up to 10 active listings', ok: true },
       { text: 'Standard trust badge', ok: true },
       { text: 'Community support', ok: true },
+      { text: '0% Transaction fee reduction', ok: true },
       { text: 'Analytics dashboard', ok: false },
       { text: 'Priority placement', ok: false },
       { text: 'Verified checkmark', ok: false },
@@ -39,10 +43,11 @@ const PLANS = [
     icon: 'trending-up' as const,
     tag: 'MOST POPULAR',
     features: [
-      { text: 'Unlimited active listings', ok: true },
+      { text: 'Up to 100 active listings', ok: true },
+      { text: '20% Lower transaction fees', ok: true },
       { text: 'Pro Seller badge', ok: true },
-      { text: 'Priority customer support', ok: true },
       { text: 'Full analytics dashboard', ok: true },
+      { text: 'Priority customer support', ok: true },
       { text: 'Priority search placement', ok: false },
       { text: 'Verified checkmark', ok: false },
     ],
@@ -57,34 +62,58 @@ const PLANS = [
     tag: 'BEST VALUE',
     features: [
       { text: 'Unlimited active listings', ok: true },
+      { text: '50% Lower transaction fees', ok: true },
       { text: 'Elite Business badge', ok: true },
+      { text: 'Featured shop placement', ok: true },
       { text: 'Dedicated account manager', ok: true },
       { text: 'Advanced analytics & exports', ok: true },
-      { text: 'Featured shop placement', ok: true },
-      { text: 'Verified ✓ checkmark', ok: true },
+      { text: 'Verified checkmark', ok: true },
     ],
   },
 ]
 
 export default function StoreSubscriptionScreen() {
-  const [selectedPlan, setSelectedPlan] = useState('pro')
   const [submitting, setSubmitting] = useState(false)
+  const { profile, refreshProfile } = useAuthStore()
+  const [selectedPlan, setSelectedPlan] = useState(profile?.subscription_tier || 'pro')
   const plan = PLANS.find(p => p.id === selectedPlan)!
 
-  const handleSubscribe = () => {
+  const handleSubscribe = async () => {
     if (selectedPlan === 'free') {
-      Alert.alert('Free Plan', 'You are already on the Free tier. Select Pro or Elite to upgrade.')
+      Alert.alert('Explorer Plan', 'You are already on the Free tier. Select Pro or Elite to upgrade.')
       return
     }
+
+    if (!profile) {
+      Alert.alert('Authentication Required', 'Please sign in to upgrade your store.')
+      return
+    }
+
     setSubmitting(true)
-    setTimeout(() => {
+    try {
+      const { data, error } = await supabase.rpc('upgrade_subscription', {
+        p_user_id: profile.id,
+        p_tier_id: selectedPlan,
+        p_amount: plan.price
+      })
+
+      if (error) throw error
+
+      if (data?.success) {
+        await refreshProfile()
+        Alert.alert(
+          'Upgrade Successful!',
+          `Your store has been upgraded to ${plan.name}. Your new features are now active.`,
+          [{ text: 'Let\'s Go!', onPress: () => router.back() }]
+        )
+      } else {
+        Alert.alert('Upgrade Failed', data?.message || 'Something went wrong during payment.')
+      }
+    } catch (e: any) {
+      Alert.alert('Error', e.message || 'Failed to process subscription.')
+    } finally {
       setSubmitting(false)
-      Alert.alert(
-        '🎉 Upgrade Successful!',
-        `Your store has been upgraded to ${plan.name}. Your new features are now active.`,
-        [{ text: 'Let\'s Go!', onPress: () => router.back() }]
-      )
-    }, 1800)
+    }
   }
 
   return (
@@ -98,8 +127,8 @@ export default function StoreSubscriptionScreen() {
             <Feather name="arrow-left" size={24} color="#FFF" />
           </TouchableOpacity>
           <View style={styles.headerCenter}>
-            <Text style={styles.headerLabel}>SELLER PLANS</Text>
-            <Text style={styles.headerTitle}>Grow with ADDE</Text>
+            <Text style={styles.headerLabel}>{i18n.t('profile.payments')}</Text>
+            <Text style={styles.headerTitle}>{i18n.t('profile.wallet')}</Text>
           </View>
           <View style={{ width: 44 }} />
         </View>
@@ -148,7 +177,7 @@ export default function StoreSubscriptionScreen() {
                       ) : (
                         <>
                           <Text style={[styles.priceAmount, { color: p.color }]}>ETB {p.price}</Text>
-                          <Text style={styles.pricePeriod}>/month</Text>
+                          <Text style={styles.pricePeriod}>/ {i18n.t('common.month') || 'month'}</Text>
                         </>
                       )}
                     </View>
@@ -210,9 +239,11 @@ export default function StoreSubscriptionScreen() {
               style={styles.upgradeBtnGradient}
               start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
             >
-              <Feather name="arrow-up-circle" size={20} color="#FFF" />
+              <Feather name={selectedPlan === profile?.subscription_tier ? "check-circle" : "arrow-up-circle"} size={20} color="#FFF" />
               <Text style={styles.upgradeBtnText}>
-                {selectedPlan === 'free' ? 'Current Plan' : `Upgrade to ${plan.name}`}
+                {selectedPlan === profile?.subscription_tier 
+                  ? i18n.t('store.currentPlan') 
+                  : i18n.t('store.upgradeBtn', { plan: i18n.t(`store.${p.id}`) })}
               </Text>
             </LinearGradient>
           )}

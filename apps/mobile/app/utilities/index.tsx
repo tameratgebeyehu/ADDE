@@ -64,7 +64,7 @@ export default function UtilitiesScreen() {
         status: 'completed',
       })
       Alert.alert(
-        '✅ Payment Successful',
+        'Payment Successful',
         `ETB ${num.toLocaleString()} paid to ${selected.name}.\n\nReference: ${ref}`,
         [{ text: 'Done', onPress: () => router.back() }]
       )

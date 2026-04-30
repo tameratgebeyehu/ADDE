@@ -25,8 +25,16 @@ export default function NewProductScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const pickImage = async () => {
-    if (images.length >= 5) {
-      Alert.alert('Limit Reached', 'You can upload up to 5 photos.')
+    const isPremium = profile?.subscription_tier && profile.subscription_tier !== 'free'
+    const maxImages = isPremium ? 12 : 6
+    
+    if (images.length >= maxImages) {
+      Alert.alert(
+        'Limit Reached', 
+        isPremium 
+          ? `Premium sellers can upload up to ${maxImages} photos.`
+          : 'Standard sellers can upload up to 6 photos. Upgrade to ADDE Pro for up to 12!'
+      )
       return
     }
     
@@ -38,7 +46,13 @@ export default function NewProductScreen() {
     })
 
     if (!result.canceled) {
-      setImages([...images, result.assets[0].uri])
+      const asset = result.assets[0]
+      // Size check (8MB = 8 * 1024 * 1024 bytes)
+      if (asset.fileSize && asset.fileSize > 8 * 1024 * 1024) {
+        Alert.alert('File Too Large', 'Each photo must be under 8MB to ensure fast loading for buyers.')
+        return
+      }
+      setImages([...images, asset.uri])
     }
   }
 
@@ -113,7 +127,7 @@ export default function NewProductScreen() {
       if (dbError) throw dbError
 
       Alert.alert('Listed!', 'Your product is now live on ADDE.', [
-        { text: 'View Dashboard', onPress: () => router.push('/(tabs)/profile') }
+        { text: 'View Dashboard', onPress: () => router.replace('/(tabs)/profile') }
       ])
 
     } catch (error: any) {
@@ -146,7 +160,12 @@ export default function NewProductScreen() {
         {step === 1 && (
           <Animated.View entering={FadeInRight} exiting={FadeOutLeft} style={styles.stepView}>
             <Text style={styles.stepTitle}>Showcase your product</Text>
-            <Text style={styles.stepSubtitle}>Add up to 5 clear photos. Good lighting helps sell faster.</Text>
+            <Text style={styles.stepSubtitle}>
+              {profile?.subscription_tier === 'free' 
+                ? "Add up to 6 clear photos. Good lighting helps sell faster."
+                : "Premium Listing: Add up to 12 high-resolution photos."
+              }
+            </Text>
             
             <View style={styles.imageGrid}>
               {images.map((uri, i) => (
@@ -157,13 +176,22 @@ export default function NewProductScreen() {
                   </TouchableOpacity>
                 </View>
               ))}
-              {images.length < 5 && (
+              {((profile?.subscription_tier === 'free' && images.length < 6) || 
+                (profile?.subscription_tier !== 'free' && images.length < 12)) && (
                 <TouchableOpacity style={styles.addPhotoBtn} onPress={pickImage}>
                   <Feather name="camera" size={32} color={colors.primary} />
                   <Text style={styles.addPhotoText}>Add Photo</Text>
+                  <Text style={styles.limitText}>Max 8MB</Text>
                 </TouchableOpacity>
               )}
             </View>
+
+            {profile?.subscription_tier === 'free' && images.length >= 4 && (
+              <TouchableOpacity style={styles.premiumNudge}>
+                <Feather name="zap" size={16} color={colors.accent} />
+                <Text style={styles.premiumNudgeText}>Want more than 6 photos? Get ADDE Pro</Text>
+              </TouchableOpacity>
+            )}
           </Animated.View>
         )}
 
@@ -296,7 +324,11 @@ const styles = StyleSheet.create({
   removeBtn: { position: 'absolute', top: 4, right: 4, width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },
   addPhotoBtn: { width: (width - 64 - 24) / 3, height: (width - 64 - 24) / 3, borderRadius: radius.lg, borderStyle: 'dashed', borderWidth: 2, borderColor: colors.primary + '40', backgroundColor: colors.primary + '10', alignItems: 'center', justifyContent: 'center' },
   addPhotoText: { fontFamily: 'Inter-Bold', fontSize: 10, color: colors.primary, marginTop: 4 },
+  limitText: { fontFamily: 'Inter-Medium', fontSize: 8, color: colors.onSurfaceVariant, marginTop: 2, opacity: 0.6 },
   
+  premiumNudge: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.accent + '10', padding: 12, borderRadius: radius.lg, marginTop: 20, borderStyle: 'dashed', borderWidth: 1, borderColor: colors.accent + '30' },
+  premiumNudgeText: { fontFamily: 'Inter-SemiBold', fontSize: 12, color: colors.accent },
+
   formGroup: { marginBottom: spacing[8] },
   label: { fontFamily: 'Manrope-Bold', fontSize: 14, color: colors.onSurface, marginBottom: spacing[3], textTransform: 'uppercase', letterSpacing: 1 },
   input: { backgroundColor: colors.surfaceContainerLow, padding: 16, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.glassBorder, fontFamily: 'Inter-Regular', fontSize: 16, color: colors.onSurface },

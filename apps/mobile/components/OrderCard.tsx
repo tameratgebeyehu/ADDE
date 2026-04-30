@@ -41,8 +41,37 @@ export const OrderCard = memo(({ order }: OrderCardProps) => {
       </View>
 
       <View style={styles.cardFooter}>
-        <Text style={styles.dateText}>{date}</Text>
-        <Text style={styles.totalText}>ETB {order.total.toLocaleString()}</Text>
+        <View>
+          <Text style={styles.dateText}>{date}</Text>
+          <Text style={styles.totalText}>ETB {order.total.toLocaleString()}</Text>
+        </View>
+        
+        <View style={styles.actions}>
+          {(order.status === 'confirmed' || order.status === 'shipped' || order.status === 'out_for_delivery') && (
+            <TouchableOpacity 
+              style={styles.qrBtn} 
+              onPress={() => router.push(`/orders/${order.id}/qr`)}
+            >
+              <Feather name="maximize" size={14} color="#FFF" />
+              <Text style={styles.trackBtnText}>Show QR</Text>
+            </TouchableOpacity>
+          )}
+          {(order.status === 'shipped' || order.status === 'out_for_delivery') && (
+            <TouchableOpacity 
+              style={styles.trackBtn} 
+              onPress={() => router.push(`/orders/${order.id}/tracking`)}
+            >
+              <Feather name="navigation" size={14} color="#FFF" />
+              <Text style={styles.trackBtnText}>Track</Text>
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity 
+            style={styles.chatBtn}
+            onPress={() => router.push(`/orders/${order.id}/chat`)}
+          >
+            <Feather name="message-square" size={14} color={colors.primary} />
+          </TouchableOpacity>
+        </View>
       </View>
     </TouchableOpacity>
   )
@@ -77,4 +106,10 @@ const styles = StyleSheet.create({
   cardFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 12, borderTopWidth: 1, borderTopColor: '#F8F9FA' },
   dateText: { fontFamily: 'Inter-Regular', fontSize: 12, color: colors.onSurfaceVariant },
   totalText: { fontFamily: 'Manrope-Bold', fontSize: 16, color: colors.onSurface },
+
+  actions: { flexDirection: 'row', gap: 10, alignItems: 'center' },
+  qrBtn: { backgroundColor: colors.onSurface, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12, shadowColor: colors.onSurface, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 8, elevation: 2 },
+  trackBtn: { backgroundColor: colors.secondary, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12, shadowColor: colors.secondary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 8, elevation: 2 },
+  trackBtnText: { fontFamily: 'Inter-Bold', fontSize: 12, color: '#FFF' },
+  chatBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: colors.primary + '10', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.primary + '15' }
 })

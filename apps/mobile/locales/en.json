@@ -30,6 +30,88 @@
     "loading": "Loading...",
     "error": "Error",
     "success": "Success",
-    "back": "Back"
+    "back": "Back",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "search": "Search...",
+    "noResults": "No results found"
+  },
+  "tabs": {
+    "home": "Home",
+    "discover": "Discover",
+    "cart": "Cart",
+    "orders": "Orders",
+    "profile": "Profile"
+  },
+  "profile": {
+    "shopping": "SHOPPING",
+    "orderHistory": "Order History",
+    "wishlist": "Wishlist",
+    "followedStores": "Followed Stores",
+    "payments": "PAYMENTS",
+    "wallet": "ADDE Wallet",
+    "addressLocation": "ADDRESS & LOCATION",
+    "savedAddresses": "Saved Addresses",
+    "settings": "SETTINGS",
+    "accountInfo": "Account Information",
+    "language": "Language Preferences",
+    "notifications": "Notifications",
+    "support": "Support",
+    "helpCenter": "Help Center",
+    "reportProblem": "Report a Problem",
+    "suggestions": "Suggestions & Feedback",
+    "signOut": "Sign Out",
+    "logistics": "Logistics & Fleet",
+    "courierDashboard": "Courier Dashboard",
+    "courierEarnings": "Courier Earnings",
+    "appPending": "Application Pending",
+    "appPendingDesc": "Our team is currently reviewing your documents.",
+    "becomeCourier": "Become a Courier",
+    "sellerDashboard": "Seller Dashboard",
+    "becomeSeller": "Become a Seller"
+  },
+  "wishlist": {
+    "title": "Wishlist",
+    "empty": "No saved items yet",
+    "emptySub": "Explore our marketplace and tap the heart icon to save items for later.",
+    "addToCart": "Add to Cart",
+    "remove": "Remove"
+  },
+  "checkout": {
+    "title": "Checkout",
+    "deliveryAddress": "Delivery Address",
+    "selectAddress": "Select Address",
+    "orderSummary": "Order Summary",
+    "placeOrder": "Place Order",
+    "total": "Total Payable"
+  },
+  "orders": {
+    "toPay": "To Pay",
+    "toShip": "To Ship",
+    "shipped": "Shipped",
+    "toReview": "To Review",
+    "returns": "Returns"
+  },
+  "store": {
+    "explorer": "Explorer",
+    "pro": "Pro Merchant",
+    "elite": "Elite Business",
+    "upgradeBtn": "Upgrade to {plan}",
+    "currentPlan": "Current Plan",
+    "listingUsage": "Plan Usage",
+    "activeListings": "active listings",
+    "commissionReduction": "Lower transaction fees",
+    "verifiedCheckmark": "Verified checkmark",
+    "featuredPlacement": "Featured shop placement"
+  },
+  "wallet": {
+    "balance": "Current Balance",
+    "topUp": "Top Up Wallet",
+    "withdraw": "Withdraw Funds",
+    "transactionHistory": "Transaction History",
+    "insufficientBalance": "Insufficient wallet balance.",
+    "payoutProcessing": "Payout is being processed."
   }
 }

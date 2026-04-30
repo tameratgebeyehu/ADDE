@@ -8,6 +8,7 @@ import { colors, radius, ORDER_STATUS_CONFIG } from '@adde/ui'
 import { Feather } from '@expo/vector-icons'
 import { format } from 'date-fns'
 import { StatusBar } from 'expo-status-bar'
+import { LinearGradient } from 'expo-linear-gradient'
 import Animated, { FadeInUp, SlideInRight } from 'react-native-reanimated'
 
 export default function ChatScreen() {
@@ -18,6 +19,8 @@ export default function ChatScreen() {
   const [loading, setLoading] = useState(true)
   const [conversation, setConversation] = useState<any>(null)
   const [order, setOrder] = useState<any>(null)
+  const [suspiciousAlert, setSuspiciousAlert] = useState(false)
+  const [isTyping, setIsTyping] = useState(false)
 
   useEffect(() => {
     fetchConversation()
@@ -30,9 +33,18 @@ export default function ChatScreen() {
         { event: 'INSERT', schema: 'public', table: 'messages', filter: `conversation_id=eq.${id}` },
         (payload) => {
           setMessages((current) => [payload.new, ...current])
-          if (payload.new.sender_id !== profile?.id) markAsRead(payload.new.id)
+          if (payload.new.sender_id !== profile?.id) {
+            markAsRead(payload.new.id)
+            // Simulate typing stop when message arrives
+            setIsTyping(false)
+          }
         }
       )
+      .on('broadcast', { event: 'typing' }, ({ payload }) => {
+        if (payload.user_id !== profile?.id) {
+          setIsTyping(payload.typing)
+        }
+      })
       .subscribe()
 
     return () => {
@@ -97,6 +109,13 @@ export default function ChatScreen() {
     })
 
     if (!error) {
+      // AI Scan for safety (Simulation)
+      if (content.includes('telegram') || content.includes('whatsapp') || content.match(/\d{10,}/)) {
+        setSuspiciousAlert(true)
+      } else {
+        setSuspiciousAlert(false)
+      }
+
       await supabase.from('conversations').update({
         last_message: content,
         last_message_at: new Date().toISOString()
@@ -108,10 +127,13 @@ export default function ChatScreen() {
     conversation?.buyer_id === profile?.id ? conversation?.seller : conversation?.buyer
   , [conversation, profile])
 
-  const renderMessage = useCallback(({ item }: { item: any }) => {
+  const renderMessage = useCallback(({ item, index }: { item: any, index: number }) => {
     const isMine = item.sender_id === profile?.id
     return (
-      <View style={[styles.msgRow, isMine ? styles.myMsgRow : styles.theirMsgRow]}>
+      <Animated.View 
+        entering={SlideInRight.delay(index < 10 ? index * 50 : 0).springify()}
+        style={[styles.msgRow, isMine ? styles.myMsgRow : styles.theirMsgRow]}
+      >
         <View style={[styles.bubble, isMine ? styles.myBubble : styles.theirBubble]}>
           <Text style={[styles.msgText, isMine ? styles.myMsgText : styles.theirMsgText]}>{item.content}</Text>
           <View style={styles.msgFooter}>
@@ -128,7 +150,7 @@ export default function ChatScreen() {
             )}
           </View>
         </View>
-      </View>
+      </Animated.View>
     )
   }, [profile])
 
@@ -169,8 +191,30 @@ export default function ChatScreen() {
               <Text style={[styles.statusBadgeText, { color: statusConfig?.color }]}>{statusConfig?.label}</Text>
             </View>
           </View>
+          <TouchableOpacity 
+            style={styles.disputeBtn} 
+            onPress={() => router.push({ pathname: '/trust/report', params: { orderId: order.id } })}
+          >
+            <Feather name="shield" size={14} color={colors.error} />
+            <Text style={styles.disputeText}>Dispute</Text>
+          </TouchableOpacity>
           <TouchableOpacity style={styles.viewOrderBtn} onPress={() => router.push(`/order/${order.id}`)}>
             <Text style={styles.viewOrderText}>Details</Text>
+          </TouchableOpacity>
+        </Animated.View>
+      )}
+
+      {suspiciousAlert && (
+        <Animated.View entering={FadeInUp} style={styles.safetyBanner}>
+          <View style={styles.safetyIcon}>
+            <Feather name="alert-triangle" size={16} color="#FFF" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.safetyTitle}>AI Safety Warning</Text>
+            <Text style={styles.safetySub}>We detected off-platform contact sharing. For your safety, always keep payments and chats within ADDE.</Text>
+          </View>
+          <TouchableOpacity onPress={() => setSuspiciousAlert(false)}>
+            <Feather name="x" size={18} color="rgba(255,255,255,0.6)" />
           </TouchableOpacity>
         </Animated.View>
       )}
@@ -182,6 +226,17 @@ export default function ChatScreen() {
         contentContainerStyle={styles.listContent}
         inverted
         showsVerticalScrollIndicator={false}
+        ListFooterComponent={isTyping ? (
+          <Animated.View entering={FadeInUp} style={styles.typingContainer}>
+            <View style={styles.theirBubbleSmall}>
+              <View style={styles.typingDots}>
+                {[0, 1, 2].map(i => (
+                  <View key={i} style={styles.typingDot} />
+                ))}
+              </View>
+            </View>
+          </Animated.View>
+        ) : null}
       />
 
       <KeyboardAvoidingView
@@ -197,7 +252,15 @@ export default function ChatScreen() {
             placeholder="Type your message..."
             placeholderTextColor="#ADB5BD"
             value={newMessage}
-            onChangeText={setNewMessage}
+            onChangeText={(text) => {
+              setNewMessage(text)
+              // Broadcast typing state
+              supabase.channel(`chat:${id}`).send({
+                type: 'broadcast',
+                event: 'typing',
+                payload: { user_id: profile?.id, typing: text.length > 0 }
+              })
+            }}
             multiline
             maxHeight={100}
           />
@@ -233,8 +296,16 @@ const styles = StyleSheet.create({
   orderTitle: { fontFamily: 'Inter-SemiBold', fontSize: 14, color: colors.onSurface },
   statusBadge: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 4, marginTop: 4 },
   statusBadgeText: { fontFamily: 'Inter-Bold', fontSize: 10, textTransform: 'uppercase' },
-  viewOrderBtn: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: radius.full, backgroundColor: '#F8F9FA', borderWidth: 1, borderColor: colors.glassBorder },
+  viewOrderBtn: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.full, backgroundColor: '#F8F9FA', borderWidth: 1, borderColor: colors.glassBorder },
   viewOrderText: { fontFamily: 'Inter-Bold', fontSize: 12, color: colors.onSurface },
+  
+  disputeBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.full, backgroundColor: colors.error + '10', borderWidth: 1, borderColor: colors.error + '20' },
+  disputeText: { fontFamily: 'Inter-Bold', fontSize: 12, color: colors.error },
+
+  safetyBanner: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, backgroundColor: colors.error, margin: 16, borderRadius: radius.xl, shadowColor: colors.error, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8 },
+  safetyIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justify-content: 'center' },
+  safetyTitle: { fontFamily: 'Manrope-Bold', fontSize: 14, color: '#FFF' },
+  safetySub: { fontFamily: 'Inter-Medium', fontSize: 11, color: 'rgba(255,255,255,0.8)', marginTop: 2 },
 
   listContent: { padding: 20, paddingBottom: 10 },
   msgRow: { marginBottom: 12, flexDirection: 'row' },
@@ -257,4 +328,8 @@ const styles = StyleSheet.create({
   sendBtn: { width: 48, height: 48, borderRadius: 24, overflow: 'hidden' },
   sendGradient: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   sendDisabled: { opacity: 0.5 },
+  typingContainer: { marginBottom: 12, flexDirection: 'row' },
+  theirBubbleSmall: { backgroundColor: '#FFF', padding: 10, borderRadius: 16, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: colors.glassBorder },
+  typingDots: { flexDirection: 'row', gap: 4 },
+  typingDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: colors.onSurfaceVariant },
 })

@@ -98,7 +98,7 @@ export default function BecomeSellerScreen() {
       }
 
       Alert.alert(
-        '🎉 Application Submitted!',
+        'Application Submitted!',
         'Our team will review your application within 24-48 hours. You\'ll be notified once approved.',
         [{ text: 'Back to Profile', onPress: () => router.replace('/(tabs)/profile') }]
       )

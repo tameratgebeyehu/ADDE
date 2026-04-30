@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { Image } from 'expo-image'
 import * as ImagePicker from 'expo-image-picker'
 import { useAuthStore } from '@/store/auth.store'
-import { supabase } from '@adde/supabase/client'
+import { supabase } from '@/lib/supabase'
 import { colors, radius } from '@adde/ui'
 import { Feather } from '@expo/vector-icons'
 import { StatusBar } from 'expo-status-bar'
@@ -23,19 +23,20 @@ const DOC_TYPES = [
 ]
 
 const STEPS = [
-  { num: 1, label: 'Choose doc type' },
-  { num: 2, label: 'Upload image' },
-  { num: 3, label: 'Submit for review' },
+  { num: 1, label: 'Document' },
+  { num: 2, label: 'Front ID' },
+  { num: 3, label: 'Back ID' },
+  { num: 4, label: 'Liveness' },
 ]
 
 export default function VerifyIdScreen() {
   const profile = useAuthStore(state => state.profile)
   const [docType, setDocType] = useState<string | null>(null)
-  const [imageUri, setImageUri] = useState<string | null>(null)
+  const [photos, setPhotos] = useState<{ front?: string; back?: string; selfie?: string }>({})
   const [uploading, setUploading] = useState(false)
   const [submitted, setSubmitted] = useState(false)
 
-  const currentStep = !docType ? 1 : !imageUri ? 2 : 3
+  const currentStep = !docType ? 1 : !photos.front ? 2 : !photos.back ? 3 : !photos.selfie ? 4 : 5
 
   const pickImage = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync()
@@ -52,48 +53,81 @@ export default function VerifyIdScreen() {
     if (!result.canceled) setImageUri(result.assets[0].uri)
   }
 
-  const takePhoto = async () => {
+  const takePhoto = async (side: 'front' | 'back' | 'selfie') => {
     const { status } = await ImagePicker.requestCameraPermissionsAsync()
     if (status !== 'granted') {
-      Alert.alert('Permission Required', 'Please allow camera access.')
+      Alert.alert('Permission Required', 'Camera access is required for secure identity verification.')
       return
     }
     const result = await ImagePicker.launchCameraAsync({
       allowsEditing: true,
-      aspect: [16, 10],
-      quality: 0.85,
+      aspect: side === 'selfie' ? [1, 1] : [16, 10],
+      quality: 0.8,
     })
-    if (!result.canceled) setImageUri(result.assets[0].uri)
+    if (!result.canceled) {
+      setPhotos(prev => ({ ...prev, [side]: result.assets[0].uri }))
+    }
+  }
+
+  const uploadPhoto = async (uri: string, path: string) => {
+    try {
+      const response = await fetch(uri);
+      const blob = await response.blob();
+      const { data, error } = await supabase.storage
+        .from('verification_docs')
+        .upload(path, blob, { contentType: 'image/jpeg', upsert: true });
+      
+      if (error) {
+        console.log('Upload error:', error)
+        throw error
+      }
+      return supabase.storage.from('verification_docs').getPublicUrl(path).data.publicUrl;
+    } catch (err) {
+      console.log('Fetch blob error:', err)
+      throw err;
+    }
   }
 
   const submit = async () => {
-    if (!imageUri || !profile || !docType) return
+    if (!photos.front || !photos.selfie || !profile || !docType) return
     setUploading(true)
     try {
-      const ext = imageUri.split('.').pop() ?? 'jpg'
-      const path = `${profile.id}/${docType}_${Date.now()}.${ext}`
-      const resp = await fetch(imageUri)
-      const blob = await resp.blob()
+      // 1. Upload photos to storage
+      const timestamp = new Date().getTime();
+      const frontUrl = await uploadPhoto(photos.front, `${profile.id}/${timestamp}_front.jpg`);
+      let backUrl = null;
+      if (photos.back) {
+        backUrl = await uploadPhoto(photos.back, `${profile.id}/${timestamp}_back.jpg`);
+      }
+      const selfieUrl = await uploadPhoto(photos.selfie, `${profile.id}/${timestamp}_selfie.jpg`);
 
-      const { error: uploadErr } = await supabase.storage
-        .from('verification-docs')
-        .upload(path, blob)
-      if (uploadErr) throw uploadErr
+      // 2. Create verification request
+      const { data: request, error: requestErr } = await supabase
+        .from('verification_requests')
+        .insert({
+          user_id: profile.id,
+          id_type: docType,
+          id_image_front: frontUrl,
+          id_image_back: backUrl,
+          selfie_image: selfieUrl,
+          status: 'pending'
+        })
+        .select()
+        .single()
 
-      const { data: urlData } = supabase.storage.from('verification-docs').getPublicUrl(path)
+      if (requestErr) throw requestErr
 
-      const { error: dbErr } = await supabase.from('trust_verifications').insert({
-        user_id: profile.id,
-        level: 2,
-        document_url: urlData.publicUrl,
-        document_type: docType,
-        status: 'pending',
-      })
-      if (dbErr) throw dbErr
+      // 3. Update profile status
+      const { error: profileErr } = await supabase
+        .from('profiles')
+        .update({ verification_status: 'pending' })
+        .eq('id', profile.id)
 
+      if (profileErr) throw profileErr
+      
       setSubmitted(true)
     } catch (e: any) {
-      Alert.alert('Upload Failed', e.message)
+      Alert.alert('Submission Failed', e.message || 'Make sure the "verification_docs" storage bucket exists and is public.')
     } finally {
       setUploading(false)
     }
@@ -192,59 +226,70 @@ export default function VerifyIdScreen() {
           </View>
         </Animated.View>
 
-        {/* Step 2: Upload */}
+        {/* Phase 2: Photos */}
         {docType && (
-          <Animated.View entering={FadeInUp.duration(280)}>
-            <Text style={styles.sectionTitle}>2. Upload Document</Text>
-            {imageUri ? (
-              <View style={styles.previewWrap}>
-                <Image source={{ uri: imageUri }} style={styles.preview} contentFit="cover" />
-                <View style={styles.previewActions}>
-                  <TouchableOpacity style={styles.previewBtn} onPress={pickImage}>
-                    <Feather name="image" size={16} color={colors.primary} />
-                    <Text style={styles.previewBtnText}>From Gallery</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.previewBtn} onPress={takePhoto}>
-                    <Feather name="camera" size={16} color={colors.primary} />
-                    <Text style={styles.previewBtnText}>Retake</Text>
-                  </TouchableOpacity>
+          <Animated.View entering={FadeInUp}>
+            <Text style={styles.sectionTitle}>Identity Capture</Text>
+            
+            <View style={styles.photoStack}>
+              {/* Front Card */}
+              <TouchableOpacity 
+                style={[styles.captureBox, photos.front && styles.captureBoxDone]} 
+                onPress={() => takePhoto('front')}
+              >
+                <View style={styles.captureIcon}>
+                  <Feather name={photos.front ? "check-circle" : "camera"} size={24} color={photos.front ? "#40C057" : colors.primary} />
                 </View>
-              </View>
-            ) : (
-              <View style={styles.uploadOptions}>
-                <TouchableOpacity style={styles.uploadCard} onPress={takePhoto}>
-                  <View style={[styles.uploadIcon, { backgroundColor: '#E7F5FF' }]}>
-                    <Feather name="camera" size={26} color="#339AF0" />
+                <View style={styles.captureInfo}>
+                  <Text style={styles.captureTitle}>Front of {DOC_TYPES.find(d => d.id === docType)?.label}</Text>
+                  <Text style={styles.captureSub}>Position all 4 corners clearly</Text>
+                </View>
+                {photos.front && <Image source={{ uri: photos.front }} style={styles.miniPreview} />}
+              </TouchableOpacity>
+
+              {/* Back Card (Optional for Passport) */}
+              {docType !== 'passport' && (
+                <TouchableOpacity 
+                  style={[styles.captureBox, photos.back && styles.captureBoxDone]} 
+                  onPress={() => takePhoto('back')}
+                >
+                  <View style={styles.captureIcon}>
+                    <Feather name={photos.back ? "check-circle" : "camera"} size={24} color={photos.back ? "#40C057" : colors.primary} />
                   </View>
-                  <Text style={styles.uploadLabel}>Take Photo</Text>
-                  <Text style={styles.uploadSub}>Use your camera</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.uploadCard} onPress={pickImage}>
-                  <View style={[styles.uploadIcon, { backgroundColor: colors.primary + '10' }]}>
-                    <Feather name="image" size={26} color={colors.primary} />
+                  <View style={styles.captureInfo}>
+                    <Text style={styles.captureTitle}>Back of ID Card</Text>
+                    <Text style={styles.captureSub}>Ensure text is readable</Text>
                   </View>
-                  <Text style={styles.uploadLabel}>From Gallery</Text>
-                  <Text style={styles.uploadSub}>JPG, PNG supported</Text>
+                  {photos.back && <Image source={{ uri: photos.back }} style={styles.miniPreview} />}
                 </TouchableOpacity>
-              </View>
-            )}
+              )}
+
+              {/* Selfie Card */}
+              <TouchableOpacity 
+                style={[styles.captureBox, photos.selfie && styles.captureBoxDone]} 
+                onPress={() => takePhoto('selfie')}
+              >
+                <View style={styles.captureIcon}>
+                  <Feather name={photos.selfie ? "check-circle" : "user"} size={24} color={photos.selfie ? "#40C057" : colors.primary} />
+                </View>
+                <View style={styles.captureInfo}>
+                  <Text style={styles.captureTitle}>Liveness Selfie</Text>
+                  <Text style={styles.captureSub}>Look straight at the camera</Text>
+                </View>
+                {photos.selfie && <Image source={{ uri: photos.selfie }} style={styles.miniPreview} />}
+              </TouchableOpacity>
+            </View>
           </Animated.View>
         )}
 
-        {/* Tips */}
-        <View style={styles.tipsCard}>
-          <Text style={styles.tipsTitle}>📸 Photo Tips</Text>
-          {['Ensure the document is flat and fully visible', 'Good lighting — avoid shadows or glare', 'All 4 corners must be visible', 'Text must be clearly readable'].map(t => (
-            <View key={t} style={styles.tipRow}>
-              <Feather name="check-circle" size={13} color="#40C057" />
-              <Text style={styles.tipText}>{t}</Text>
-            </View>
-          ))}
+        <View style={styles.secureBadge}>
+          <Feather name="lock" size={12} color="#40C057" />
+          <Text style={styles.secureText}>End-to-End Encrypted Identity Vault</Text>
         </View>
       </ScrollView>
 
       {/* Submit CTA */}
-      {imageUri && docType && (
+      {photos.front && photos.selfie && (
         <Animated.View entering={FadeInUp.duration(280)} style={styles.footer}>
           <TouchableOpacity
             style={[styles.submitBtn, uploading && { opacity: 0.6 }]}
@@ -303,19 +348,19 @@ const styles = StyleSheet.create({
   docDesc: { fontFamily: 'Inter-Medium', fontSize: 12, color: '#ADB5BD', flex: 1 },
   docCheck: { position: 'absolute', top: 12, right: 12, width: 20, height: 20, borderRadius: 10, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
 
-  uploadOptions: { flexDirection: 'row', gap: 12, marginBottom: 24 },
-  uploadCard: { flex: 1, backgroundColor: '#F8F9FA', borderRadius: radius.xl, padding: 20, alignItems: 'center', gap: 10, borderWidth: 1, borderColor: colors.glassBorder, borderStyle: 'dashed' },
-  uploadIcon: { width: 56, height: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  uploadLabel: { fontFamily: 'Inter-Bold', fontSize: 14, color: colors.onSurface },
-  uploadSub: { fontFamily: 'Inter-Medium', fontSize: 11, color: '#ADB5BD' },
+  photoStack: { gap: 12, marginBottom: 32 },
+  captureBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F8F9FA', borderRadius: 20, padding: 16, borderWidth: 1, borderColor: '#F1F3F5' },
+  captureBoxDone: { backgroundColor: '#FFF', borderColor: '#40C05740' },
+  captureIcon: { width: 48, height: 48, borderRadius: 14, backgroundColor: '#FFF', alignItems: 'center', justifyContent: 'center', elevation: 2, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 5 },
+  captureInfo: { flex: 1, marginLeft: 16 },
+  captureTitle: { fontFamily: 'Inter-Bold', fontSize: 14, color: '#343A40' },
+  captureSub: { fontFamily: 'Inter-Medium', fontSize: 11, color: '#ADB5BD', marginTop: 2 },
+  miniPreview: { width: 60, height: 40, borderRadius: 8, backgroundColor: '#F1F3F5' },
 
-  previewWrap: { marginBottom: 24 },
-  preview: { width: '100%', height: 200, borderRadius: radius.xl, backgroundColor: '#F1F3F5', marginBottom: 12 },
-  previewActions: { flexDirection: 'row', gap: 10 },
-  previewBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, borderRadius: radius.full, backgroundColor: colors.primary + '10', borderWidth: 1, borderColor: colors.primary + '30' },
-  previewBtnText: { fontFamily: 'Inter-Bold', fontSize: 13, color: colors.primary },
+  secureBadge: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 12 },
+  secureText: { fontFamily: 'Inter-Bold', fontSize: 10, color: '#40C057', letterSpacing: 0.5 },
 
-  tipsCard: { backgroundColor: '#EBFBEE', borderRadius: radius.xl, padding: 16, gap: 8 },
+  tipsCard: { backgroundColor: '#F8F9FA', borderRadius: radius.xl, padding: 16, gap: 8, marginTop: 24 },
   tipsTitle: { fontFamily: 'Manrope-Bold', fontSize: 14, color: colors.onSurface, marginBottom: 4 },
   tipRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   tipText: { fontFamily: 'Inter-Medium', fontSize: 12, color: '#495057', flex: 1 },

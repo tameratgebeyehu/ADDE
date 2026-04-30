@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Share, Alert, Clipboard } from 'react-native'
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Share, Alert, Clipboard, ActivityIndicator, Platform } from 'react-native'
 import { router } from 'expo-router'
 import { useAuthStore } from '@/store/auth.store'
 import { colors, radius } from '@adde/ui'
@@ -6,10 +6,38 @@ import { Feather } from '@expo/vector-icons'
 import { StatusBar } from 'expo-status-bar'
 import { LinearGradient } from 'expo-linear-gradient'
 import Animated, { FadeInDown, FadeInUp, ZoomIn } from 'react-native-reanimated'
+import { useState, useEffect } from 'react'
+import { supabase } from '@/lib/supabase'
 
 export default function ReferralsScreen() {
   const profile = useAuthStore(state => state.profile)
-  const referralCode = profile?.display_name?.split(' ')[0].toUpperCase() + '2026'
+  const [stats, setStats] = useState({ invites: 0, earned: 0 })
+  const [loading, setLoading] = useState(true)
+
+  const referralCode = profile?.referral_code || 'ADDE2026'
+
+  useEffect(() => {
+    async function fetchReferralStats() {
+      if (!profile) return
+      
+      const { data, error } = await supabase
+        .from('referrals')
+        .select('reward_amount, status')
+        .eq('referrer_id', profile.id)
+
+      if (data) {
+        const invites = data.length
+        const earned = data
+          .filter(r => r.status === 'completed')
+          .reduce((sum, r) => sum + (r.reward_amount || 0), 0)
+        
+        setStats({ invites, earned })
+      }
+      setLoading(false)
+    }
+
+    fetchReferralStats()
+  }, [profile])
 
   const handleShare = async () => {
     try {
@@ -61,12 +89,20 @@ export default function ReferralsScreen() {
 
         <View style={styles.statsRow}>
           <View style={styles.statCard}>
-            <Text style={styles.statVal}>0</Text>
-            <Text style={styles.statLab}>Successful Invites</Text>
+            {loading ? <ActivityIndicator size="small" color={colors.primary} /> : (
+              <>
+                <Text style={styles.statVal}>{stats.invites}</Text>
+                <Text style={styles.statLab}>Successful Invites</Text>
+              </>
+            )}
           </View>
           <View style={styles.statCard}>
-            <Text style={[styles.statVal, { color: colors.primary }]}>ETB 0</Text>
-            <Text style={styles.statLab}>Total Earned</Text>
+            {loading ? <ActivityIndicator size="small" color={colors.primary} /> : (
+              <>
+                <Text style={[styles.statVal, { color: colors.primary }]}>ETB {stats.earned}</Text>
+                <Text style={styles.statLab}>Total Earned</Text>
+              </>
+            )}
           </View>
         </View>
 

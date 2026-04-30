@@ -14,7 +14,12 @@
     },
     "ios": {
       "bundleIdentifier": "com.adde.marketplace",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Allow ADDE to use your camera to scan QR codes for secure login and delivery handshakes, and to capture product images.",
+        "NSPhotoLibraryUsageDescription": "Allow ADDE to access your photos for product listings and payment verification proofs.",
+        "NSFaceIDUsageDescription": "Allow ADDE to use Face ID for secure wallet access and fast biometric checkout."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -43,16 +48,17 @@
       [
         "expo-local-authentication",
         {
-          "faceIDPermission": "Allow ADDE to use Face ID for secure login"
+          "faceIDPermission": "Allow ADDE to use Face ID for secure wallet access and fast biometric checkout."
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow ADDE to access your photos for product listings and payment proofs",
-          "cameraPermission": "Allow ADDE to use your camera"
+          "photosPermission": "Allow ADDE to access your photos for product listings and payment proofs.",
+          "cameraPermission": "Allow ADDE to use your camera to scan QR codes and capture product images."
         }
-      ]
+      ],
+      "expo-notifications"
     ],
     "experiments": {
       "typedRoutes": true

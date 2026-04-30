@@ -1,113 +1,79 @@
-import { View, Text, StyleSheet, TouchableOpacity, Alert, Dimensions, ActivityIndicator } from 'react-native'
-import { router } from 'expo-router'
-import { useState } from 'react'
+import React, { useState, useEffect } from 'react'
+import { Text, View, StyleSheet, TouchableOpacity, Alert, ActivityIndicator } from 'react-native'
 import { CameraView, useCameraPermissions } from 'expo-camera'
-import { useAuthStore } from '@/store/auth.store'
 import { supabase } from '@/lib/supabase'
 import { colors, radius } from '@adde/ui'
 import { Feather } from '@expo/vector-icons'
+import { router } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated'
 
-const { width } = Dimensions.get('window')
+import { useAuthStore } from '@/store/auth.store'
 
-export default function ScanHandshakeScreen() {
-  const profile = useAuthStore(state => state.profile)
+export default function HandshakeScanScreen() {
   const [permission, requestPermission] = useCameraPermissions()
+  const profile = useAuthStore(state => state.profile)
   const [scanned, setScanned] = useState(false)
-  const [isProcessing, setIsProcessing] = useState(false)
-  const [success, setSuccess] = useState(false)
+  const [processing, setProcessing] = useState(false)
 
-  if (!permission) return <View style={styles.container} />
+  if (!permission) {
+    return <View style={styles.container} />
+  }
 
   if (!permission.granted) {
     return (
-      <View style={[styles.container, styles.center]}>
-        <Feather name="camera-off" size={64} color={colors.onSurfaceVariant} />
-        <Text style={styles.infoText}>Camera access is required to scan the buyer's handshake code.</Text>
-        <TouchableOpacity style={styles.grantBtn} onPress={requestPermission}>
-          <Text style={styles.grantBtnText}>Grant Camera Permission</Text>
+      <View style={styles.permissionContainer}>
+        <Feather name="camera" size={64} color={colors.primary} />
+        <Text style={styles.permissionTitle}>Camera Access Required</Text>
+        <Text style={styles.permissionText}>To complete the secure handshake, we need permission to scan the buyer's QR code.</Text>
+        <TouchableOpacity style={styles.permissionBtn} onPress={requestPermission}>
+          <Text style={styles.permissionBtnText}>Grant Permission</Text>
         </TouchableOpacity>
       </View>
     )
   }
 
   const handleBarCodeScanned = async ({ data }: { data: string }) => {
-    if (scanned || isProcessing) return
+    if (scanned || processing) return
     setScanned(true)
-    
-    if (!data.startsWith('adde_hs_')) {
-      Alert.alert("Invalid QR Code", "This is not a recognized ADDE handshake code.", [
-        { text: "Try Again", onPress: () => setScanned(false) }
-      ])
-      return
-    }
-
-    setIsProcessing(true)
+    setProcessing(true)
 
     try {
-      const { data: handshake, error: fetchErr } = await supabase
-        .from('handshakes')
-        .select('*, orders(*)')
-        .eq('qr_token', data)
-        .single()
-
-      if (fetchErr || !handshake) throw new Error("Handshake session not found.")
-      if (handshake.seller_id !== profile?.id) throw new Error("Unauthorized. This order does not belong to your store.")
-      if (handshake.status !== 'pending') throw new Error(`Handshake already ${handshake.status}.`)
-      
-      const expiresAt = new Date(handshake.expires_at)
-      if (expiresAt < new Date()) throw new Error("This handshake code has expired.")
-
-      // Atomic updates
-      const { error: updateHsErr } = await supabase
-        .from('handshakes')
-        .update({ status: 'completed', completed_at: new Date().toISOString() })
-        .eq('id', handshake.id)
-
-      if (updateHsErr) throw updateHsErr
-
-      const { error: updateOrderErr } = await supabase
-        .from('orders')
-        .update({ status: 'delivered' })
-        .eq('id', handshake.order_id)
-
-      if (updateOrderErr) throw updateOrderErr
-
-      // Release Funds
-      const { data: wallet } = await supabase
-        .from('wallets')
-        .select('id, balance')
-        .eq('user_id', profile?.id)
-        .single()
-
-      if (wallet) {
-        const orderTotal = (handshake as any).orders.total
-        await supabase
-          .from('wallets')
-          .update({ balance: (wallet.balance || 0) + orderTotal })
-          .eq('id', wallet.id)
-
-        await supabase.from('transactions').insert({
-          wallet_id: wallet.id,
-          type: 'sale_payout',
-          amount: orderTotal,
-          reference: `Order #${handshake.order_id.substring(0,8)} Handshake`,
-          status: 'completed'
-        })
+      if (!data.startsWith('adde:handshake:')) {
+        throw new Error('Invalid ADDE Handshake Code')
       }
 
-      setSuccess(true)
-      setTimeout(() => {
-        router.back()
-      }, 2500)
+      const token = data.replace('adde:handshake:', '')
 
-    } catch (e: any) {
-      Alert.alert("Handshake Failed", e.message, [
-        { text: "Try Again", onPress: () => setScanned(false) }
-      ])
+      // Call the Secure Handshake RPC
+      const { data: result, error } = await supabase.rpc('execute_handshake', {
+        p_token: token,
+        p_seller_id: profile?.id
+      })
+
+      if (error) throw error
+      if (!result || result.length === 0 || !result[0].success) {
+        throw new Error('Verification Failed: Token might be expired or already used.')
+      }
+
+      const handshakeResult = result[0]
+
+      // Success UI Redirection
+      router.replace({
+        pathname: '/handshake/success',
+        params: { 
+          orderId: handshakeResult.order_id, 
+          amount: handshakeResult.amount,
+          storeName: handshakeResult.store_name,
+          buyerId: '' // We don't need buyerId here as the scanner is always the seller
+        }
+      })
+
+    } catch (err: any) {
+      Alert.alert('Scan Failed', err.message || 'Could not process handshake.')
+      setScanned(false)
     } finally {
-      setIsProcessing(false)
+      setProcessing(false)
     }
   }
 
@@ -115,50 +81,43 @@ export default function ScanHandshakeScreen() {
     <View style={styles.container}>
       <StatusBar style="light" />
       
-      <CameraView 
+      <CameraView
         style={StyleSheet.absoluteFillObject}
-        facing="back"
         onBarcodeScanned={scanned ? undefined : handleBarCodeScanned}
-        barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+        barcodeScannerSettings={{
+          barcodeTypes: ['qr'],
+        }}
       />
-      
-      {/* HUD Overlay */}
+
       <View style={styles.overlay}>
-        <View style={styles.topBar}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn}>
+        <View style={styles.header}>
+          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
             <Feather name="x" size={24} color="#FFF" />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Scan Handshake</Text>
+          <Text style={styles.headerTitle}>Scan Buyer's QR</Text>
           <View style={{ width: 44 }} />
         </View>
 
-        <View style={styles.scannerWrapper}>
-          <View style={styles.frame}>
-            <View style={[styles.corner, styles.tl]} />
-            <View style={[styles.corner, styles.tr]} />
-            <View style={[styles.corner, styles.bl]} />
-            <View style={[styles.corner, styles.br]} />
-            {isProcessing && (
-              <Animated.View entering={FadeIn} style={styles.processingBox}>
+        <View style={styles.scannerBoxContainer}>
+          <View style={styles.scannerBox}>
+            <View style={[styles.corner, styles.topLeft]} />
+            <View style={[styles.corner, styles.topRight]} />
+            <View style={[styles.corner, styles.bottomLeft]} />
+            <View style={[styles.corner, styles.bottomRight]} />
+            
+            {processing && (
+              <Animated.View entering={FadeIn} style={styles.processingOverlay}>
                 <ActivityIndicator color={colors.primary} size="large" />
-                <Text style={styles.processingText}>Verifying...</Text>
-              </Animated.View>
-            )}
-            {success && (
-              <Animated.View entering={ZoomIn} style={styles.successBox}>
-                <Feather name="check-circle" size={64} color="#FFF" />
-                <Text style={styles.successText}>Funds Released!</Text>
+                <Text style={styles.processingText}>Validating Handshake...</Text>
               </Animated.View>
             )}
           </View>
         </View>
 
-        <View style={styles.bottomInstruction}>
-          <View style={styles.instructionCard}>
-            <Feather name="info" size={18} color={colors.primary} />
-            <Text style={styles.instructionText}>
-              Align the buyer's QR code within the frame to confirm delivery and release funds.
-            </Text>
+        <View style={styles.footer}>
+          <View style={styles.infoBox}>
+            <Feather name="shield" size={18} color="#FFF" />
+            <Text style={styles.infoText}>Position the QR code within the frame to confirm delivery and receive payment.</Text>
           </View>
         </View>
       </View>
@@ -168,31 +127,29 @@ export default function ScanHandshakeScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#000' },
-  center: { alignItems: 'center', justifyContent: 'center', padding: 40 },
-  infoText: { fontFamily: 'Inter-Medium', fontSize: 16, color: colors.onSurfaceVariant, textAlign: 'center', marginTop: 24, lineHeight: 24 },
-  grantBtn: { backgroundColor: colors.primary, height: 56, borderRadius: radius.full, paddingHorizontal: 32, alignItems: 'center', justifyContent: 'center', marginTop: 32 },
-  grantBtnText: { fontFamily: 'Manrope-Bold', fontSize: 16, color: '#FFF' },
-  
-  overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.3)' },
-  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 60, paddingBottom: 20 },
-  closeBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { fontFamily: 'Manrope-Bold', fontSize: 18, color: '#FFF' },
-  
-  scannerWrapper: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  frame: { width: width * 0.7, height: width * 0.7, position: 'relative' },
+  permissionContainer: { flex: 1, backgroundColor: '#FFF', alignItems: 'center', justifyContent: 'center', padding: 40 },
+  permissionTitle: { fontFamily: 'Manrope-Bold', fontSize: 24, color: colors.onSurface, marginTop: 24 },
+  permissionText: { fontFamily: 'Inter-Medium', fontSize: 15, color: colors.onSurfaceVariant, textAlign: 'center', marginTop: 12, lineHeight: 24 },
+  permissionBtn: { marginTop: 32, backgroundColor: colors.primary, paddingHorizontal: 32, paddingVertical: 14, borderRadius: radius.full },
+  permissionBtnText: { fontFamily: 'Inter-Bold', fontSize: 16, color: '#FFF' },
+
+  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'space-between' },
+  header: { paddingTop: 60, paddingHorizontal: 24, paddingBottom: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  backBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { fontFamily: 'Manrope-Bold', fontSize: 20, color: '#FFF' },
+
+  scannerBoxContainer: { alignItems: 'center', justifyContent: 'center' },
+  scannerBox: { width: 260, height: 260, position: 'relative' },
   corner: { position: 'absolute', width: 40, height: 40, borderColor: colors.primary, borderWidth: 4 },
-  tl: { top: 0, left: 0, borderRightWidth: 0, borderBottomWidth: 0, borderTopLeftRadius: 24 },
-  tr: { top: 0, right: 0, borderLeftWidth: 0, borderBottomWidth: 0, borderTopRightRadius: 24 },
-  bl: { bottom: 0, left: 0, borderRightWidth: 0, borderTopWidth: 0, borderBottomLeftRadius: 24 },
-  br: { bottom: 0, right: 0, borderLeftWidth: 0, borderTopWidth: 0, borderBottomRightRadius: 24 },
-  
-  processingBox: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(255,255,255,0.9)', borderRadius: 24, alignItems: 'center', justifyContent: 'center', gap: 12 },
-  processingText: { fontFamily: 'Inter-Bold', fontSize: 16, color: colors.onSurface },
-  
-  successBox: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.primary, borderRadius: 24, alignItems: 'center', justifyContent: 'center', gap: 16 },
-  successText: { fontFamily: 'Manrope-Bold', fontSize: 20, color: '#FFF' },
-  
-  bottomInstruction: { padding: 32, paddingBottom: 60 },
-  instructionCard: { flexDirection: 'row', gap: 12, backgroundColor: 'rgba(255,255,255,0.95)', padding: 16, borderRadius: radius.lg, alignItems: 'center' },
-  instructionText: { flex: 1, fontFamily: 'Inter-Medium', fontSize: 13, color: colors.onSurface, lineHeight: 18 },
+  topLeft: { top: 0, left: 0, borderRightWidth: 0, borderBottomWidth: 0, borderTopLeftRadius: 24 },
+  topRight: { top: 0, right: 0, borderLeftWidth: 0, borderBottomWidth: 0, borderTopRightRadius: 24 },
+  bottomLeft: { bottom: 0, left: 0, borderRightWidth: 0, borderTopWidth: 0, borderBottomLeftRadius: 24 },
+  bottomRight: { bottom: 0, right: 0, borderLeftWidth: 0, borderTopWidth: 0, borderBottomRightRadius: 24 },
+
+  processingOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(255,255,255,0.9)', borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  processingText: { fontFamily: 'Inter-Bold', fontSize: 14, color: colors.onSurface, marginTop: 16 },
+
+  footer: { padding: 40, alignItems: 'center' },
+  infoBox: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: 'rgba(0,0,0,0.6)', padding: 20, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
+  infoText: { flex: 1, fontFamily: 'Inter-Medium', fontSize: 13, color: '#FFF', lineHeight: 20 },
 })

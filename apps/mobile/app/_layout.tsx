@@ -9,7 +9,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/store/auth.store'
+import { useWishlistStore } from '@/store/wishlist.store'
+import { useNotificationStore } from '@/store/notification.store'
+import { NotificationToast } from '@/components/NotificationToast'
 import { colors } from '@adde/ui'
+import SystemProvider from '@/components/SystemProvider'
 
 SplashScreen.preventAutoHideAsync()
 
@@ -22,8 +26,11 @@ const queryClient = new QueryClient({
   },
 })
 
+import { useNotifications } from '@/hooks/useNotifications'
+
 export default function RootLayout() {
   const setSession = useAuthStore(state => state.setSession)
+  useNotifications()
 
   const [fontsLoaded] = useFonts({
     'Manrope-Regular':   require('../assets/fonts/Manrope-Regular.ttf'),
@@ -51,6 +58,18 @@ export default function RootLayout() {
     return () => subscription.unsubscribe()
   }, [])
 
+  // Sync Wishlist and Notifications when user is logged in
+  const profile = useAuthStore(state => state.profile)
+  const initializeWishlist = useWishlistStore(state => state.initialize)
+  const initializeNotifications = useNotificationStore(state => state.initialize)
+
+  useEffect(() => {
+    if (profile?.id) {
+      initializeWishlist(profile.id)
+      initializeNotifications(profile.id)
+    }
+  }, [profile?.id])
+
   useEffect(() => {
     async function prepare() {
       try {
@@ -59,9 +78,6 @@ export default function RootLayout() {
           require('../assets/images/icon.png'),
           require('../assets/images/adaptive-icon.png'),
         ])
-        
-        // Cache common images
-        // ExpoImage.prefetch(...) could be added here for remote assets if known
       } catch (e) {
         console.warn(e)
       }
@@ -81,17 +97,20 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <QueryClientProvider client={queryClient}>
-        <StatusBar style="light" backgroundColor={colors.background} />
-        <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="index" />
-          <Stack.Screen name="(auth)" />
-          <Stack.Screen name="(onboarding)" />
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="product/[id]" options={{ presentation: 'card' }} />
-          <Stack.Screen name="store/[id]" options={{ presentation: 'card' }} />
-          <Stack.Screen name="order/[id]" options={{ presentation: 'card' }} />
-          <Stack.Screen name="checkout" options={{ presentation: 'modal' }} />
-        </Stack>
+        <SystemProvider>
+          <StatusBar style="light" backgroundColor={colors.background} />
+          <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="index" />
+            <Stack.Screen name="(auth)" />
+            <Stack.Screen name="(onboarding)" />
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="product/[id]" options={{ presentation: 'card' }} />
+            <Stack.Screen name="store/[id]" options={{ presentation: 'card' }} />
+            <Stack.Screen name="order/[id]" options={{ presentation: 'card' }} />
+            <Stack.Screen name="checkout" options={{ presentation: 'modal' }} />
+          </Stack>
+          <NotificationToast />
+        </SystemProvider>
       </QueryClientProvider>
     </GestureHandlerRootView>
   )
