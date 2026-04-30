@@ -1,0 +1,46 @@
+{
+  "cli": {
+    "version": ">= 9.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://czpfazzxffsdamrbwlvq.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_LJjVCvRs2p2jwIT_tHGBsA_VZ5Ml2L9"
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://czpfazzxffsdamrbwlvq.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_LJjVCvRs2p2jwIT_tHGBsA_VZ5Ml2L9"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "PRODUCTION_URL_HERE",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "PRODUCTION_KEY_HERE"
+      }
+    }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "appleId": "developer@adde.com",
+        "ascAppId": "1234567890",
+        "appleTeamId": "TEAM12345"
+      },
+      "android": {
+        "serviceAccountKeyPath": "./google-api-key.json",
+        "track": "internal"
+      }
+    }
+  }
+}

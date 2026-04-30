@@ -1,0 +1,35 @@
+{
+  "welcome": {
+    "slide1_badge": "ደላላ የለም",
+    "slide1_title": "ያለ ደላላ።",
+    "slide1_titleAccent": "በፍጹም።",
+    "slide1_desc": "በቀጥታ ይግዙ እና ይሽጡ — የደላላ ኮሚሽን የለም፣ የሶስተኛ ወገን ጣልቃ ገብነት የለም። ገንዘብዎ የራስዎ ነው።",
+    "slide1_feature": "0% የደላላ ክፍያ",
+    "slide2_badge": "ማንኛውንም ነገር ይሽጡ",
+    "slide2_title": "በ60 ሰከንድ ውስጥ",
+    "slide2_titleAccent": "ያቅርቡ።",
+    "slide2_desc": "ፎቶ ያንሱ፣ ዋጋዎን ይወስኑ፣ ምድብ ይምረጡ። በከተማዎ ውስጥ ላሉ በሺዎች የሚቆጠሩ የተረጋገጡ ገዢዎች ይድረሱ።",
+    "slide2_feature": "ለዘላለም ነጻ ማስታወቂያ",
+    "slide3_badge": "እምነት እና ደህንነት",
+    "slide3_title": "የተረጋገጠ።",
+    "slide3_titleAccent": "የተጠበቀ።",
+    "slide3_desc": "እያንዳንዱ ሻጭ ማንነቱ የተረጋገጠ ነው። ገንዘቡ ከመለቀቁ በፊት ርክክቡን ለማረጋገጥ የእኛን የQR ማረጋገጫ ይጠቀሙ።",
+    "slide3_feature": "በአደራ የተጠበቁ ክፍያዎች",
+    "slide4_badge": "እንጀምር",
+    "slide4_title": "የእርስዎ ገበያ።",
+    "slide4_titleAccent": "የእርስዎ ህግ።",
+    "slide4_desc": "የኢትዮጵያ በጣም ታማኝ የአቻ ለአቻ ገበያ። የኪስ ቦርሳዎን ይጠብቁ እና ዛሬ መገበያየት ይጀምሩ።",
+    "slide4_feature": "ከ 50,000+ ነጋዴዎች ጋር ይቀላቀሉ",
+    "skip": "ዝለል",
+    "continue": "ቀጥል",
+    "getStarted": "ጀምር",
+    "alreadyHaveAccount": "ቀድሞውኑ መለያ አለዎት?",
+    "signIn": "ይግቡ"
+  },
+  "common": {
+    "loading": "በመጫን ላይ...",
+    "error": "ስህተት",
+    "success": "ተሳክቷል",
+    "back": "ተመለስ"
+  }
+}

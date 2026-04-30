@@ -1,0 +1,26 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: #0a1a13;
+  --foreground: #e8f0eb;
+}
+
+body {
+  color: var(--foreground);
+  background: var(--background);
+  font-family: 'Inter', sans-serif;
+}
+
+@layer base {
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Manrope', sans-serif;
+  }
+}
+
+.glass-panel {
+  background: rgba(13, 31, 24, 0.8);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(176, 196, 184, 0.12);
+}

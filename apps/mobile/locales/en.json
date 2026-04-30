@@ -1,0 +1,35 @@
+{
+  "welcome": {
+    "slide1_badge": "NO MIDDLEMAN",
+    "slide1_title": "No Delala.",
+    "slide1_titleAccent": "Ever.",
+    "slide1_desc": "Buy and sell directly — no broker commissions, no third-party interference. Your money stays yours.",
+    "slide1_feature": "0% middleman fees",
+    "slide2_badge": "SELL ANYTHING",
+    "slide2_title": "List in",
+    "slide2_titleAccent": "60 seconds.",
+    "slide2_desc": "Take a photo, set your price, choose a category. Reach thousands of verified buyers in your city.",
+    "slide2_feature": "Free listings forever",
+    "slide3_badge": "TRUST & SAFETY",
+    "slide3_title": "Verified.",
+    "slide3_titleAccent": "Protected.",
+    "slide3_desc": "Every seller is identity-verified. Use our QR Handshake to confirm delivery before funds are released.",
+    "slide3_feature": "Escrow-secured payments",
+    "slide4_badge": "LET'S GO",
+    "slide4_title": "Your market.",
+    "slide4_titleAccent": "Your rules.",
+    "slide4_desc": "Ethiopia's most trusted peer-to-peer marketplace. Secure your wallet and start trading today.",
+    "slide4_feature": "Join 50,000+ traders",
+    "skip": "Skip",
+    "continue": "Continue",
+    "getStarted": "Get Started",
+    "alreadyHaveAccount": "Already have an account?",
+    "signIn": "Sign In"
+  },
+  "common": {
+    "loading": "Loading...",
+    "error": "Error",
+    "success": "Success",
+    "back": "Back"
+  }
+}
