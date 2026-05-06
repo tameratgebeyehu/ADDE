@@ -16,26 +16,30 @@ export default function PaymentSelection({ onSelect, selected }: PaymentSelectio
     { 
       id: 'telebirr' as const, 
       name: 'Telebirr', 
-      icon: require('@/assets/images/payments/telebirr.png'),
+      // icon: require('@/assets/images/payments/telebirr.png'),
+      icon: null,
       color: '#007AFF'
     },
     { 
       id: 'cbe_birr' as const, 
       name: 'CBE Birr', 
-      icon: require('@/assets/images/payments/cbe.png'),
+      // icon: require('@/assets/images/payments/cbe.png'),
+      icon: null,
       color: '#800080'
     },
     { 
       id: 'chapa' as const, 
       name: 'Debit/Credit Card', 
       sub: 'via Chapa',
-      icon: require('@/assets/images/payments/chapa.png'),
+      // icon: require('@/assets/images/payments/chapa.png'),
+      icon: null,
       color: '#00D1FF'
     },
     { 
       id: 'ebirr' as const, 
       name: 'e-Birr', 
-      icon: require('@/assets/images/payments/ebirr.png'),
+      // icon: require('@/assets/images/payments/ebirr.png'),
+      icon: null,
       color: '#4CD964'
     },
   ];

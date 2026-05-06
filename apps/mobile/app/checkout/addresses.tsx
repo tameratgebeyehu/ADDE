@@ -50,8 +50,9 @@ export default function AddressBookScreen() {
     }
 
     try {
+      if (!profile?.id) return
       const { error } = await supabase.from('addresses').insert({
-        user_id: profile!.id,
+        user_id: profile.id,
         label,
         full_address: fullAddress,
         region_id: selectedRegionId,
@@ -78,10 +79,10 @@ export default function AddressBookScreen() {
       }}
     ])
   }
-
   const handleSetDefault = async (id: string) => {
+    if (!profile?.id) return
     // 1. Reset all to false
-    await supabase.from('addresses').update({ is_default: false }).eq('user_id', profile!.id)
+    await supabase.from('addresses').update({ is_default: false }).eq('user_id', profile.id)
     // 2. Set target to true
     await supabase.from('addresses').update({ is_default: true }).eq('id', id)
     loadData()

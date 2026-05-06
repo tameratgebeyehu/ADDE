@@ -3,7 +3,8 @@ import { View, Text, StyleSheet, Modal, TouchableOpacity, ScrollView } from 'rea
 import { BlurView } from 'expo-blur';
 import { AlertTriangle, Info, ShieldAlert, X } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
-import { colors, typography } from '@adde/ui';
+import { colors, fonts } from '@adde/ui';
+import * as Constants from 'expo-constants';
 import Animated, { FadeIn, FadeOut, SlideInUp, SlideOutUp } from 'react-native-reanimated';
 
 type SystemContextType = {
@@ -11,6 +12,11 @@ type SystemContextType = {
   lockdownMode: boolean;
   activeBroadcasts: any[];
 };
+
+// Robust Expo Go detection for SDK 55
+const executionEnv = (Constants.default || Constants).executionEnvironment;
+const appOwnership = (Constants.default || Constants).appOwnership;
+const isExpoGo = executionEnv === 'storeClient' || appOwnership === 'expo';
 
 const SystemContext = createContext<SystemContextType>({
   maintenanceMode: false,
@@ -20,7 +26,7 @@ const SystemContext = createContext<SystemContextType>({
 
 export const useSystem = () => useContext(SystemContext);
 
-export default function SystemProvider({ children }: { children: React.AccessibilityProps | any }) {
+export default function SystemProvider({ children }: { children: React.ReactNode }) {
   const [maintenanceMode, setMaintenanceMode] = useState(false);
   const [lockdownMode, setLockdownMode] = useState(false);
   const [activeBroadcasts, setActiveBroadcasts] = useState<any[]>([]);
@@ -123,7 +129,7 @@ export default function SystemProvider({ children }: { children: React.Accessibi
             <View style={styles.broadcastIcon}>
               {broadcast.level === 'error' ? <ShieldAlert size={20} color={colors.error} /> : 
                broadcast.level === 'warning' ? <AlertTriangle size={20} color={colors.warning} /> : 
-               <Info size={20} color={colors.accent} />}
+               <Info size={20} color={colors.secondary} />}
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.broadcastTitle}>{broadcast.title}</Text>
@@ -133,7 +139,7 @@ export default function SystemProvider({ children }: { children: React.Accessibi
               onPress={() => setClosedBroadcasts(prev => [...prev, broadcast.id])}
               style={styles.closeBtn}
             >
-              <X size={16} color={colors.foreground} opacity={0.5} />
+              <X size={16} color={colors.onBackground} opacity={0.5} />
             </TouchableOpacity>
           </Animated.View>
         ))}
@@ -162,7 +168,7 @@ const styles = StyleSheet.create({
   },
   maintenanceTitle: {
     fontSize: 28,
-    fontFamily: typography.headline,
+    fontFamily: fonts.headline,
     fontWeight: '900',
     color: colors.white,
     marginBottom: 16,
@@ -170,7 +176,7 @@ const styles = StyleSheet.create({
   },
   maintenanceText: {
     fontSize: 16,
-    fontFamily: typography.body,
+    fontFamily: fonts.body,
     color: 'rgba(255, 255, 255, 0.6)',
     textAlign: 'center',
     lineHeight: 24,
@@ -186,10 +192,28 @@ const styles = StyleSheet.create({
   },
   statusText: {
     fontSize: 10,
-    fontFamily: typography.body,
+    fontFamily: fonts.headline,
     fontWeight: '900',
     color: 'rgba(255, 255, 255, 0.4)',
     letterSpacing: 1,
+  },
+  broadcastText: {
+    fontFamily: fonts.body,
+    fontSize: 14,
+    color: colors.onBackground,
+  },
+  modalContent: {
+    backgroundColor: colors.surface,
+    padding: 32,
+    borderRadius: 32,
+    width: '90%',
+    alignItems: 'center',
+  },
+  closeBtn: {
+    padding: 8,
+  },
+  modalTitle: {
+    fontFamily: fonts.headline,
   },
   broadcastContainer: {
     position: 'absolute',
@@ -225,7 +249,4 @@ const styles = StyleSheet.create({
     color: 'rgba(255, 255, 255, 0.7)',
     lineHeight: 16,
   },
-  closeBtn: {
-    padding: 4,
-  }
 });

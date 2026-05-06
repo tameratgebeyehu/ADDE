@@ -1,51 +1,55 @@
 import { useEffect, useRef } from 'react'
-import * as Notifications from 'expo-notifications'
 import * as Device from 'expo-device'
-import { Platform } from 'react-native'
-import { supabase } from '@/lib/supabase'
-import { useAuthStore } from '@/store/auth.store'
-
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: true,
-  }),
-})
+import * as Constants from 'expo-constants';
+import { Platform } from 'react-native';
+import { supabase } from '@/lib/supabase';
+import { useAuthStore } from '@/store/auth.store';
+import { registerForPushNotificationsAsync, isExpoGo } from '@/lib/notifications';
 
 export function useNotifications() {
   const profile = useAuthStore(state => state.profile)
-  const notificationListener = useRef<any>()
-  const responseListener = useRef<any>()
+  const notificationListener = useRef<any>(null)
+  const responseListener = useRef<any>(null)
 
   useEffect(() => {
-    if (!profile) return
+    if (!profile?.id) return
 
-    registerForPushNotificationsAsync().then(token => {
+    // registerForPushNotificationsAsync is guarded internally — safe to call always
+    registerForPushNotificationsAsync(profile.id).then(token => {
       if (token) {
         saveTokenToDatabase(token)
       }
     })
 
-    notificationListener.current = Notifications.addNotificationReceivedListener(notification => {
-      console.log('Notification received:', notification)
-    })
+    // Only add notification listeners in dev builds (not Expo Go)
+    if (!isExpoGo) {
+      try {
+        // Dynamic require to avoid module-load-time crash in Expo Go
+        const Notifications = require('expo-notifications');
+        notificationListener.current = Notifications.addNotificationReceivedListener((notification: any) => {
+          console.log('Notification received:', notification)
+        })
 
-    responseListener.current = Notifications.addNotificationResponseReceivedListener(response => {
-      console.log('Notification response:', response)
-    })
+        responseListener.current = Notifications.addNotificationResponseReceivedListener((response: any) => {
+          console.log('Notification response:', response)
+        })
+      } catch (e) {
+        console.warn('Failed to add notification listeners:', e);
+      }
+    }
 
     return () => {
-      Notifications.removeNotificationSubscription(notificationListener.current)
-      Notifications.removeNotificationSubscription(responseListener.current)
+      if (notificationListener.current) notificationListener.current.remove()
+      if (responseListener.current) responseListener.current.remove()
     }
-  }, [profile])
+  }, [profile?.id])
 
   const saveTokenToDatabase = async (token: string) => {
+    if (!profile?.id) return
     const { error } = await supabase
       .from('push_tokens')
-      .upsert({ 
-        user_id: profile!.id, 
+      .upsert({
+        user_id: profile.id,
         token: token,
         device_info: {
           os: Platform.OS,
@@ -53,39 +57,7 @@ export function useNotifications() {
           brand: Device.brand
         }
       }, { onConflict: 'user_id, token' })
-    
+
     if (error) console.error('Error saving push token:', error)
   }
-}
-
-async function registerForPushNotificationsAsync() {
-  let token
-  if (Device.isDevice) {
-    const { status: existingStatus } = await Notifications.getPermissionsAsync()
-    let finalStatus = existingStatus
-    if (existingStatus !== 'granted') {
-      const { status } = await Notifications.requestPermissionsAsync()
-      finalStatus = status
-    }
-    if (finalStatus !== 'granted') {
-      console.log('Failed to get push token for push notification!')
-      return
-    }
-    token = (await Notifications.getExpoPushTokenAsync({
-      projectId: 'adde-marketplace', // Replace with your actual project ID from app.json
-    })).data
-  } else {
-    console.log('Must use physical device for Push Notifications')
-  }
-
-  if (Platform.OS === 'android') {
-    Notifications.setNotificationChannelAsync('default', {
-      name: 'default',
-      importance: Notifications.AndroidImportance.MAX,
-      vibrationPattern: [0, 250, 250, 250],
-      lightColor: '#FF231F7C',
-    })
-  }
-
-  return token
 }

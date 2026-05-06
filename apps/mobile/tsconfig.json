@@ -3,9 +3,19 @@
   "compilerOptions": {
     "strict": true,
     "paths": {
-      "@/*": ["./*"],
-      "@adde/ui": ["../../packages/ui/src/index.ts"],
-      "@adde/supabase": ["../../packages/supabase/src/index.ts"]
+      "@/*": [
+        "./*"
+      ],
+      "@adde/ui": [
+        "../../packages/ui/src/index.ts"
+      ],
+      "@adde/supabase": [
+        "../../packages/supabase/src/index.ts"
+      ]
     }
-  }
+  },
+  "include": [
+    "**/*.ts",
+    "**/*.tsx"
+  ]
 }

@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
   actionIconContainer: { width: 48, height: 48, borderRadius: radius.lg, backgroundColor: colors.surfaceContainerHigh, alignItems: 'center', justifyContent: 'center', marginRight: spacing[4] },
   actionTitle: { fontFamily: 'Inter-SemiBold', fontSize: fontSizes.bodyMd, color: colors.onSurface },
   doneText: { textDecorationLine: 'line-through' },
-  actionPoints: { fontFamily: 'Inter-Bold', fontSize: fontSizes.labelSm, color: colors.accentColor || colors.secondary },
+  actionPoints: { fontFamily: 'Inter-Bold', fontSize: fontSizes.labelSm, color: colors.secondary },
   checkIcon: { fontSize: 20, color: colors.success },
   startBtn: { backgroundColor: colors.surfaceContainerHigh, paddingHorizontal: spacing[4], paddingVertical: 6, borderRadius: radius.full, borderWidth: 1, borderColor: colors.secondary },
   startBtnText: { fontFamily: 'Inter-Bold', fontSize: fontSizes.labelMd, color: colors.secondary },

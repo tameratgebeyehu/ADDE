@@ -1,30 +1,29 @@
 import { Tabs, router } from 'expo-router'
 import { View, Text, StyleSheet, Platform, TouchableOpacity } from 'react-native'
+import React, { useEffect, useState } from 'react'
 import { colors, fontSizes, spacing, radius } from '@adde/ui'
 import { Feather } from '@expo/vector-icons'
 import { useCartStore } from '@/store/cart.store'
-import { useEffect } from 'react'
 import { useAuthStore } from '@/store/auth.store'
 import { supabase } from '@/lib/supabase'
 import { registerForPushNotificationsAsync } from '@/lib/notifications'
 
-
 function TabIcon({ name, focused }: { name: string; focused: boolean }) {
   const icons: Record<string, { active: any; inactive: any }> = {
-    index:        { active: 'home', inactive: 'home' },
-    search:       { active: 'search', inactive: 'search' },
-    cart:         { active: 'shopping-cart', inactive: 'shopping-cart' },
-    orders:       { active: 'package', inactive: 'package' },
-    messages:     { active: 'message-square', inactive: 'message-square' },
-    vault:        { active: 'briefcase', inactive: 'briefcase' },
-    profile:      { active: 'user', inactive: 'user' },
+    index:    { active: 'home',           inactive: 'home' },
+    search:   { active: 'search',         inactive: 'search' },
+    cart:     { active: 'shopping-cart',  inactive: 'shopping-cart' },
+    orders:   { active: 'package',        inactive: 'package' },
+    messages: { active: 'message-square', inactive: 'message-square' },
+    vault:    { active: 'briefcase',      inactive: 'briefcase' },
+    profile:  { active: 'user',           inactive: 'user' },
   }
   const iconName = icons[name] ? (focused ? icons[name].active : icons[name].inactive) : 'circle'
   return (
-    <Feather 
-      name={iconName} 
-      size={24} 
-      color={focused ? colors.secondary : colors.onSurfaceVariant} 
+    <Feather
+      name={iconName}
+      size={24}
+      color={focused ? colors.secondary : colors.onSurfaceVariant}
       style={{ opacity: focused ? 1 : 0.7 }}
     />
   )
@@ -36,18 +35,7 @@ export default function TabsLayout() {
 
   useEffect(() => {
     if (profile?.id) {
-      registerForPushNotificationsAsync().then(token => {
-        if (token) {
-          // Save the token to the user's profile
-          supabase
-            .from('profiles')
-            .update({ push_token: token })
-            .eq('id', profile.id)
-            .then(({ error }) => {
-              if (error) console.error('Error saving push token:', error)
-            })
-        }
-      })
+      registerForPushNotificationsAsync(profile.id)
     }
   }, [profile?.id])
 
@@ -95,24 +83,19 @@ export default function TabsLayout() {
         />
         <Tabs.Screen
           name="orders"
-          options={{
-            title: 'Orders',
-            tabBarIcon: ({ focused }) => <TabIcon name="orders" focused={focused} />,
-          }}
+          options={{ href: null }}
         />
         <Tabs.Screen
           name="messages"
-          options={{
-            title: 'Messages',
-            tabBarIcon: ({ focused }) => <TabIcon name="messages" focused={focused} />,
-          }}
+          options={{ href: null }}
         />
         <Tabs.Screen
           name="vault"
-          options={{
-            title: 'Vault',
-            tabBarIcon: ({ focused }) => <TabIcon name="vault" focused={focused} />,
-          }}
+          options={{ href: null }}
+        />
+        <Tabs.Screen
+          name="notifications"
+          options={{ href: null }}
         />
         <Tabs.Screen
           name="profile"
@@ -122,15 +105,16 @@ export default function TabsLayout() {
           }}
         />
       </Tabs>
-      
+
       {/* Global AI Concierge FAB */}
-      <TouchableOpacity 
+      <TouchableOpacity
         style={styles.aiFab}
         onPress={() => router.push('/ai-chat')}
         activeOpacity={0.8}
       >
         <Feather name="cpu" size={24} color="#FFF" />
       </TouchableOpacity>
+
     </View>
   )
 }
@@ -138,7 +122,6 @@ export default function TabsLayout() {
 const styles = StyleSheet.create({
   tabBar: {
     backgroundColor: colors.surfaceContainer,
-    borderTopWidth: 0,
     height: Platform.OS === 'ios' ? 88 : 68,
     paddingBottom: Platform.OS === 'ios' ? 24 : 8,
     paddingTop: spacing[2],
@@ -176,11 +159,11 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.info,
     justifyContent: 'center',
     alignItems: 'center',
     elevation: 5,
-    shadowColor: colors.accent,
+    shadowColor: colors.info,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 6,

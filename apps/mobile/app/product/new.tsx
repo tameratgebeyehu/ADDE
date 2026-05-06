@@ -4,7 +4,7 @@ import { useState, useRef } from 'react'
 import { Image } from 'expo-image'
 import * as ImagePicker from 'expo-image-picker'
 import { useAuthStore } from '@/store/auth.store'
-import { supabase } from '@adde/supabase/client'
+import { supabase } from '@/lib/supabase'
 import { colors, fontSizes, spacing, radius, PRODUCT_CATEGORIES } from '@adde/ui'
 import { Feather } from '@expo/vector-icons'
 import { StatusBar } from 'expo-status-bar'
@@ -19,7 +19,7 @@ export default function NewProductScreen() {
   // Form State
   const [images, setImages] = useState<string[]>([])
   const [title, setTitle] = useState('')
-  const [category, setCategory] = useState(PRODUCT_CATEGORIES[0])
+  const [category, setCategory] = useState<string>(PRODUCT_CATEGORIES[0])
   const [description, setDescription] = useState('')
   const [price, setPrice] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -39,7 +39,7 @@ export default function NewProductScreen() {
     }
     
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ['images'],
       allowsEditing: true,
       aspect: [4, 3],
       quality: 0.8,
@@ -84,8 +84,9 @@ export default function NewProductScreen() {
       const { data: store } = await supabase
         .from('stores')
         .select('id')
-        .eq('owner_id', profile!.id)
+        .eq('owner_id', profile?.id)
         .single()
+      if (!profile?.id) throw new Error('Auth session missing.')
 
       if (!store) throw new Error('You must have a store to list products.')
 
@@ -188,7 +189,7 @@ export default function NewProductScreen() {
 
             {profile?.subscription_tier === 'free' && images.length >= 4 && (
               <TouchableOpacity style={styles.premiumNudge}>
-                <Feather name="zap" size={16} color={colors.accent} />
+                <Feather name="zap" size={16} color={colors.primary} />
                 <Text style={styles.premiumNudgeText}>Want more than 6 photos? Get ADDE Pro</Text>
               </TouchableOpacity>
             )}
@@ -326,8 +327,8 @@ const styles = StyleSheet.create({
   addPhotoText: { fontFamily: 'Inter-Bold', fontSize: 10, color: colors.primary, marginTop: 4 },
   limitText: { fontFamily: 'Inter-Medium', fontSize: 8, color: colors.onSurfaceVariant, marginTop: 2, opacity: 0.6 },
   
-  premiumNudge: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.accent + '10', padding: 12, borderRadius: radius.lg, marginTop: 20, borderStyle: 'dashed', borderWidth: 1, borderColor: colors.accent + '30' },
-  premiumNudgeText: { fontFamily: 'Inter-SemiBold', fontSize: 12, color: colors.accent },
+  premiumNudge: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.primary + '10', padding: 12, borderRadius: radius.lg, marginTop: 20, borderStyle: 'dashed', borderWidth: 1, borderColor: colors.primary + '30' },
+  premiumNudgeText: { fontFamily: 'Inter-SemiBold', fontSize: 12, color: colors.primary },
 
   formGroup: { marginBottom: spacing[8] },
   label: { fontFamily: 'Manrope-Bold', fontSize: 14, color: colors.onSurface, marginBottom: spacing[3], textTransform: 'uppercase', letterSpacing: 1 },

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Dimensions, Alert, Platform } from 'react-native'
 import { useLocalSearchParams, router } from 'expo-router'
 import { Image } from 'expo-image'
@@ -17,10 +17,13 @@ import Animated, {
   useSharedValue, 
   useAnimatedScrollHandler, 
   interpolate, 
-  Extrapolate 
+  Extrapolate,
+  runOnJS
 } from 'react-native-reanimated'
 import { useWishlistStore } from '@/store/wishlist.store'
 import * as Haptics from 'expo-haptics'
+import { useRequireAuth } from '@/hooks/useRequireAuth'
+import AuthPromptSheet from '@/components/AuthPromptSheet'
 
 const { width } = Dimensions.get('window')
 
@@ -29,6 +32,7 @@ export default function ProductScreen() {
   const { addItem } = useCartStore()
   const { profile } = useAuthStore()
   const { toggleWishlist, isInWishlist } = useWishlistStore()
+  const { requireAuth, authSheetProps } = useRequireAuth()
   const isFavorite = isInWishlist(id as string)
   
   const [activeImage, setActiveImage] = useState(0)
@@ -103,36 +107,34 @@ export default function ProductScreen() {
   }, [id, profile])
 
   const handleToggleAlert = async () => {
-    if (!profile) {
-      Alert.alert('Login Required', 'Please login to set price alerts.')
-      return
-    }
-
-    setIsAlertLoading(true)
-    try {
-      if (isAlertActive) {
-        await supabase
-          .from('price_alerts')
-          .delete()
-          .eq('product_id', id)
-          .eq('user_id', profile.id)
-        setIsAlertActive(false)
-      } else {
-        await supabase
-          .from('price_alerts')
-          .insert({ 
-            product_id: id, 
-            user_id: profile.id,
-            target_price: product.price 
-          })
-        setIsAlertActive(true)
-        Alert.alert('Alert Set!', "We'll notify you if the price of this item drops.")
+    requireAuth(async () => {
+      setIsAlertLoading(true)
+      try {
+          if (!profile?.id) return
+          await supabase
+            .from('price_alerts')
+            .delete()
+            .eq('product_id', id)
+            .eq('user_id', profile.id)
+          setIsAlertActive(false)
+        } else {
+          if (!profile?.id) return
+          await supabase
+            .from('price_alerts')
+            .insert({ 
+              product_id: id, 
+              user_id: profile.id,
+              target_price: product.price 
+            })
+          setIsAlertActive(true)
+          Alert.alert('Alert Set!', "We'll notify you if the price of this item drops.")
+        }
+      } catch (err: any) {
+        Alert.alert('Error', err.message)
+      } finally {
+        setIsAlertLoading(false)
       }
-    } catch (err: any) {
-      Alert.alert('Error', err.message)
-    } finally {
-      setIsAlertLoading(false)
-    }
+    }, { action: 'set a price alert' })
   }
 
   const handleToggleWishlist = async () => {
@@ -150,36 +152,43 @@ export default function ProductScreen() {
   }
 
   const handleStartChat = async () => {
-    if (!product || !product.stores || !profile) {
-      if (!profile) Alert.alert('Login Required', 'Please login to message the seller.')
-      return
-    }
-    const { data: existing } = await supabase
-      .from('conversations')
-      .select('id')
-      .eq('buyer_id', profile.id)
-      .eq('seller_id', product.stores.owner_id)
-      .single()
-
-    if (existing) {
-      router.push(`/chat/${existing.id}`)
-    } else {
-      const { data: created } = await supabase
+    requireAuth(async () => {
+      if (!profile?.id || !product?.stores) return
+      const { data: existing } = await supabase
         .from('conversations')
-        .insert({ buyer_id: profile.id, seller_id: product.stores.owner_id, last_message: `Interested in ${product.title}` })
-        .select('id').single()
+        .select('id')
+        .eq('buyer_id', profile.id)
+        .eq('seller_id', product.stores.owner_id)
+        .single()
 
-      if (created) {
-        await supabase.from('messages').insert({ conversation_id: created.id, sender_id: profile.id, content: `Hi, I'm interested in your product: ${product.title}` })
-        router.push(`/chat/${created.id}`)
+      if (existing) {
+        router.push(`/chat/${existing.id}`)
+      } else {
+        const { data: created } = await supabase
+          .from('conversations')
+          .insert({ buyer_id: profile.id, seller_id: product.stores.owner_id, last_message: `Interested in ${product.title}` })
+          .select('id').single()
+
+        if (created) {
+          await supabase.from('messages').insert({ conversation_id: created.id, sender_id: profile.id, content: `Hi, I'm interested in your product: ${product.title}` })
+          router.push(`/chat/${created.id}`)
+        }
       }
-    }
+    }, { action: 'message the seller' })
   }
 
   const scrollY = useSharedValue(0)
+  const isScrolledState = useSharedValue(false)
+  const [isScrolledHeader, setIsScrolledHeader] = useState(false)
+
   const scrollHandler = useAnimatedScrollHandler({
     onScroll: (event) => {
       scrollY.value = event.contentOffset.y
+      const pastThreshold = event.contentOffset.y > width - 100
+      if (pastThreshold !== isScrolledState.value) {
+        isScrolledState.value = pastThreshold
+        runOnJS(setIsScrolledHeader)(pastThreshold)
+      }
     },
   })
 
@@ -207,12 +216,15 @@ export default function ProductScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar style={scrollY.value > width - 100 ? 'dark' : 'light'} />
-      
+      <StatusBar style={isScrolledHeader ? 'dark' : 'light'} />
+
+      {/* Auth prompt sheet for guests */}
+      <AuthPromptSheet {...authSheetProps} />
+
       {/* Dynamic Header Controls */}
       <Animated.View style={[styles.headerControlsFixed, headerControlsStyle]}>
         <TouchableOpacity style={styles.glassBtnSmall} onPress={() => router.back()}>
-          <Feather name="chevron-left" size={24} color={scrollY.value > width - 100 ? colors.onSurface : "#FFF"} />
+          <Feather name="chevron-left" size={24} color={isScrolledHeader ? colors.onSurface : "#FFF"} />
         </TouchableOpacity>
         
         <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -220,12 +232,12 @@ export default function ProductScreen() {
             <Feather 
               name="heart" 
               size={20} 
-              color={isFavorite ? '#FF3B30' : (scrollY.value > width - 100 ? colors.onSurface : "#FFF")} 
+              color={isFavorite ? '#FF3B30' : (isScrolledHeader ? colors.onSurface : "#FFF")} 
               fill={isFavorite ? '#FF3B30' : 'transparent'} 
             />
           </TouchableOpacity>
           <TouchableOpacity style={styles.glassBtnSmall}>
-            <Feather name="share-2" size={20} color={scrollY.value > width - 100 ? colors.onSurface : "#FFF"} />
+            <Feather name="share-2" size={20} color={isScrolledHeader ? colors.onSurface : "#FFF"} />
           </TouchableOpacity>
         </View>
       </Animated.View>
@@ -299,7 +311,7 @@ export default function ProductScreen() {
                   )}
                 </View>
                 <View style={styles.storeStatRow}>
-                  <Feather name="star" size={10} color={colors.accent} fill={colors.accent} />
+                  <Feather name="star" size={10} color={colors.primary} fill={colors.primary} />
                   <Text style={styles.storeMeta}>{product.stores.rating.toFixed(1)} Rating • Verified Hub</Text>
                 </View>
               </View>
@@ -385,7 +397,7 @@ export default function ProductScreen() {
                     <Text style={styles.reviewUserName}>{rev.profiles.display_name}</Text>
                     <View style={styles.starRow}>
                       {[1, 2, 3, 4, 5].map(s => (
-                        <Feather key={s} name="star" size={12} color={s <= rev.rating ? colors.accent : colors.onSurfaceVariant + '40'} fill={s <= rev.rating ? colors.accent : 'transparent'} />
+                        <Feather key={s} name="star" size={12} color={s <= rev.rating ? colors.primary : colors.onSurfaceVariant + '40'} fill={s <= rev.rating ? colors.primary : 'transparent'} />
                       ))}
                     </View>
                   </View>
@@ -402,8 +414,8 @@ export default function ProductScreen() {
               </View>
             ))
           )}
-        </View>
-      </ScrollView>
+        </Animated.View>
+      </Animated.ScrollView>
 
       {/* Action Bar - Elite Glass */}
       <View style={styles.actionBar}>
@@ -446,7 +458,7 @@ const styles = StyleSheet.create({
   details: { padding: 24, backgroundColor: colors.background, borderTopLeftRadius: 32, borderTopRightRadius: 32, marginTop: -24 },
   priceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
   priceHeader: { flexDirection: 'row', alignItems: 'baseline', gap: 12 },
-  price: { fontFamily: 'Manrope-ExtraBold', fontSize: 32, color: colors.onSurface, tracking: -1 },
+  price: { fontFamily: 'Manrope-ExtraBold', fontSize: 32, color: colors.onSurface, letterSpacing: -1 },
   oldPrice: { fontFamily: 'Inter-Medium', fontSize: 16, color: colors.onSurfaceVariant, textDecorationLine: 'line-through' },
   alertBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surfaceContainer, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.glassBorder },
   alertBtnActive: { backgroundColor: colors.primary, borderColor: colors.primary },
@@ -461,7 +473,7 @@ const styles = StyleSheet.create({
   storeStatRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
   storeMeta: { fontFamily: 'Inter-Medium', fontSize: 11, color: colors.onSurfaceVariant },
   trustLevelBadge: { backgroundColor: colors.primary + '15', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: colors.primary + '20' },
-  trustLabel: { fontFamily: 'Inter-Black', fontSize: 8, color: colors.primary, tracking: 1 },
+  trustLabel: { fontFamily: 'Inter-Black', fontSize: 8, color: colors.primary, letterSpacing: 1 },
   trustValue: { fontFamily: 'Manrope-Bold', fontSize: 12, color: colors.onSurface, marginTop: 2 },
   
   divider: { height: 1, backgroundColor: colors.glassBorder, marginVertical: 32 },
@@ -506,7 +518,7 @@ const styles = StyleSheet.create({
   actionInner: { flexDirection: 'row', gap: 16, alignItems: 'center' },
   chatAction: { width: 50, alignItems: 'center', gap: 6 },
   chatIconWrap: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primary + '10', alignItems: 'center', justifyContent: 'center' },
-  chatText: { fontFamily: 'Inter-Bold', fontSize: 10, color: colors.onSurfaceVariant, textTransform: 'uppercase', tracking: 1 },
+  chatText: { fontFamily: 'Inter-Bold', fontSize: 10, color: colors.onSurfaceVariant, textTransform: 'uppercase', letterSpacing: 1 },
   buyBtn: { flex: 1, height: 56, borderRadius: 28, overflow: 'hidden', shadowColor: colors.primary, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.3, shadowRadius: 12 },
   buyGradient: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, gap: 12 },
   buyBtnText: { fontFamily: 'Manrope-ExtraBold', fontSize: 16, color: '#FFF' },

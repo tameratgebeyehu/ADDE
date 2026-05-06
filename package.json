@@ -7,7 +7,7 @@
   ],
   "scripts": {
     "dev": "turbo run dev",
-    "dev:mobile": "npm run dev --workspace=apps/mobile",
+    "dev:mobile": "cd apps/mobile && npx expo start",
     "dev:web": "npm run dev --workspace=apps/web",
     "build:web": "npm run build --workspace=apps/web",
     "db:types": "supabase gen types typescript --local > packages/supabase/src/types.ts",
@@ -22,8 +22,5 @@
   },
   "engines": {
     "node": ">=18.0.0"
-  },
-  "dependencies": {
-    "expo-av": "~14.0.7"
   }
 }

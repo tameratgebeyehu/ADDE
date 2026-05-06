@@ -15,9 +15,10 @@ const CARD_WIDTH = (width - 48) / 2
 interface ProductCardProps {
   product: Product & { stores: any }
   variant?: 'grid' | 'search'
+  showProBadge?: boolean
 }
 
-export const ProductCard = memo(({ product, variant = 'grid' }: ProductCardProps) => {
+export const ProductCard = memo(({ product, variant = 'grid', showProBadge = false }: ProductCardProps) => {
   const profile = useAuthStore(state => state.profile)
   const { toggleWishlist, isInWishlist } = useWishlistStore()
   const isFavorite = isInWishlist(product.id)
@@ -58,6 +59,12 @@ export const ProductCard = memo(({ product, variant = 'grid' }: ProductCardProps
         {product.stores?.is_verified && (
           <View style={styles.verifiedBadge}>
             <Feather name="check" size={8} color="#FFF" />
+          </View>
+        )}
+        {showProBadge && (
+          <View style={styles.proBadge}>
+            <Feather name="zap" size={8} color="#FFF" />
+            <Text style={styles.proText}>PRO</Text>
           </View>
         )}
       </View>
@@ -184,5 +191,22 @@ const styles = StyleSheet.create({
   trustFill: {
     height: '100%',
     backgroundColor: colors.primary,
+  },
+  proBadge: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    backgroundColor: colors.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: radius.sm,
+  },
+  proText: {
+    color: '#FFF',
+    fontSize: 8,
+    fontFamily: 'Inter-Black',
   },
 })

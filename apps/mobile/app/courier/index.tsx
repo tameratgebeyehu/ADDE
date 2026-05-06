@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
 
   list: { padding: 24, paddingBottom: 100 },
   
-  card: { backgroundColor: '#FFF', borderRadius: radius.2xl, padding: 20, marginBottom: 16, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 10, elevation: 2, borderWidth: 1, borderColor: colors.glassBorder },
+  card: { backgroundColor: '#FFF', borderRadius: radius['2xl'], padding: 20, marginBottom: 16, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 10, elevation: 2, borderWidth: 1, borderColor: colors.glassBorder },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
   orderId: { fontFamily: 'Inter-Black', fontSize: 13, color: '#ADB5BD' },
   statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.full },

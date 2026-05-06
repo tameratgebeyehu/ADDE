@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo, useRef } from 'react'
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import {
   View, Text, StyleSheet, TouchableOpacity,
   RefreshControl, ActivityIndicator, Dimensions, Platform
@@ -34,16 +34,8 @@ import { FlatList } from 'react-native-gesture-handler'
 import { DashboardSkeleton } from '@/components/Skeleton'
 import AIConcierge from '@/components/AIConcierge'
 
-const AnimatedFlatList = Animated.createAnimatedComponent(FlatList)
-const { width } = Dimensions.get('window')
-
-export default function HomeScreen() {
-  const { t } = useTranslation()
-  const profile = useAuthStore(state => state.profile)
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
+const AnimatedSearchBar = () => {
   const [searchIndex, setSearchIndex] = useState(0)
-  const unreadCount = useNotificationStore(state => state.unreadCount)
-
   const searchPlaceholders = [
     'iPhone 15 Pro Max',
     'Nike Air Force 1',
@@ -58,6 +50,34 @@ export default function HomeScreen() {
     }, 3000)
     return () => clearInterval(timer)
   }, [])
+
+  return (
+    <TouchableOpacity
+      style={styles.searchBar}
+      onPress={() => router.push('/(tabs)/search')}
+      activeOpacity={0.9}
+    >
+      <Feather name="search" size={18} color={colors.onSurfaceVariant} />
+      <View style={styles.searchInner}>
+        <Text style={styles.searchPlaceholder}>Search "{searchPlaceholders[searchIndex]}"</Text>
+      </View>
+      <View style={styles.aiSearchIcon}>
+        <Feather name="cpu" size={14} color={colors.primary} />
+      </View>
+    </TouchableOpacity>
+  )
+}
+
+const AnimatedFlatList = Animated.createAnimatedComponent(FlatList)
+const { width } = Dimensions.get('window')
+
+export default function HomeScreen() {
+  const { t } = useTranslation()
+  const profile = useAuthStore(state => state.profile)
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
+  const unreadCount = useNotificationStore(state => state.unreadCount)
+
+  const [refreshing, setRefreshing] = useState(false)
 
   const { data: featuredProducts, isLoading: loadingProducts, refetch } = useQuery({
     queryKey: ['products', 'featured', selectedCategory],
@@ -108,6 +128,12 @@ export default function HomeScreen() {
     },
   })
 
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true)
+    await refetch()
+    setRefreshing(false)
+  }, [refetch])
+
   const greeting = useMemo(() => {
     const hour = new Date().getHours()
     if (hour < 12) return 'Good morning'
@@ -140,7 +166,7 @@ export default function HomeScreen() {
           <View>
             <View style={styles.greetingRow}>
               <Text style={styles.greeting}>{greeting},</Text>
-              <Feather name={greeting.includes('morning') ? 'sun' : 'moon'} size={12} color={colors.accent} />
+              <Feather name={greeting.includes('morning') ? 'sun' : 'moon'} size={12} color={colors.secondary} />
             </View>
             <Text style={styles.userName}>{profile?.display_name ?? 'ADDE Explorer'}</Text>
           </View>
@@ -164,19 +190,7 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        <TouchableOpacity
-          style={styles.searchBar}
-          onPress={() => router.push('/(tabs)/search')}
-          activeOpacity={0.9}
-        >
-          <Feather name="search" size={18} color={colors.onSurfaceVariant} />
-          <View style={styles.searchInner}>
-            <Text style={styles.searchPlaceholder}>Search "{searchPlaceholders[searchIndex]}"</Text>
-          </View>
-          <View style={styles.aiSearchIcon}>
-            <Feather name="cpu" size={14} color={colors.primary} />
-          </View>
-        </TouchableOpacity>
+        <AnimatedSearchBar />
       </Animated.View>
 
       <Animated.View style={[styles.heroBanner, heroStyle]}>
@@ -269,7 +283,7 @@ export default function HomeScreen() {
         <>
           <View style={styles.sectionHeader}>
             <View style={styles.titleWithIcon}>
-              <Feather name="sparkles" size={18} color={colors.accent} />
+              <Feather name="star" size={18} color={colors.secondary} />
               <Text style={styles.sectionTitle}>Recommended for You</Text>
             </View>
           </View>
@@ -303,7 +317,7 @@ export default function HomeScreen() {
         </TouchableOpacity>
       </View>
     </View>
-  ), [profile, greeting, featuredProducts, searchIndex, unreadCount, recommendations, selectedCategory, heroStyle])
+  ), [profile, greeting, featuredProducts, unreadCount, recommendations, selectedCategory, heroStyle])
 
   if (loadingProducts && !featuredProducts) {
     return (
@@ -331,10 +345,10 @@ export default function HomeScreen() {
           </Animated.View>
         )}
         numColumns={2}
-        ListHeaderComponent={renderHeader}
+        ListHeaderComponent={renderHeader()}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={loadingProducts || loadingPulse} onRefresh={refetch} tintColor={colors.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
         columnWrapperStyle={styles.columnWrapper}
       />
       {/* AI Concierge floating bot */}
@@ -395,22 +409,22 @@ const styles = StyleSheet.create({
   content: { paddingBottom: 100 },
   columnWrapper: { paddingHorizontal: 8 },
   
-  header: { paddingHorizontal: spacing[6], paddingTop: 60, paddingBottom: spacing[6], backgroundColor: '#FFF' },
+  header: { paddingHorizontal: spacing[6], paddingTop: 60, paddingBottom: spacing[6], backgroundColor: colors.background },
   headerMain: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing[6] },
   greetingRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   greeting: { fontFamily: 'Inter-Medium', fontSize: 13, color: colors.onSurfaceVariant },
   userName: { fontFamily: 'Manrope-ExtraBold', fontSize: 24, color: colors.onSurface, marginTop: 2 },
   headerActions: { flexDirection: 'row', gap: 12, alignItems: 'center' },
-  iconBtn: { width: 44, height: 44, borderRadius: 14, backgroundColor: '#F8F9FA', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.glassBorder },
+  iconBtn: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.surfaceContainer, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.glassBorder },
   avatarBtn: { width: 44, height: 44, borderRadius: 14, overflow: 'hidden', borderWidth: 1.5, borderColor: colors.primary + '30' },
   headerAvatar: { width: '100%', height: '100%' },
   statusOnline: { position: 'absolute', bottom: 2, right: 2, width: 10, height: 10, borderRadius: 5, backgroundColor: '#40C057', borderWidth: 2, borderColor: '#FFF' },
   notifDot: { position: 'absolute', top: -2, right: -2, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: colors.error, borderWidth: 2, borderColor: '#FFF', alignItems: 'center', justifyContent: 'center' },
   notifCount: { color: '#FFF', fontSize: 8, fontFamily: 'Inter-Bold' },
   
-  searchBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F8F9FA', height: 52, borderRadius: 16, paddingHorizontal: 16, gap: 12, borderWidth: 1, borderColor: colors.glassBorder, marginHorizontal: 0 },
+  searchBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surfaceContainer, height: 52, borderRadius: 16, paddingHorizontal: 16, gap: 12, borderWidth: 1, borderColor: colors.glassBorder, marginHorizontal: 0 },
   searchInner: { flex: 1 },
-  searchPlaceholder: { fontFamily: 'Inter-Medium', fontSize: 14, color: '#ADB5BD' },
+  searchPlaceholder: { fontFamily: 'Inter-Medium', fontSize: 14, color: colors.onSurfaceVariant },
   aiSearchIcon: { width: 28, height: 28, borderRadius: 8, backgroundColor: colors.primary + '10', alignItems: 'center', justifyContent: 'center' },
   
   heroBanner: { marginHorizontal: 24, marginBottom: 24, marginTop: 8, borderRadius: 24, overflow: 'hidden', elevation: 12, shadowColor: colors.primary, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.25, shadowRadius: 16 },
@@ -445,7 +459,7 @@ const styles = StyleSheet.create({
   
   horizontalList: { paddingHorizontal: 24, gap: 16 },
   
-  flashCard: { width: 140, backgroundColor: '#FFF', borderRadius: radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: colors.glassBorder },
+  flashCard: { width: 140, backgroundColor: colors.surfaceContainer, borderRadius: radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: colors.glassBorder },
   flashImage: { width: '100%', height: 120 },
   flashDiscount: { position: 'absolute', top: 8, left: 8, backgroundColor: '#FF4B2B', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
   flashDiscountText: { color: '#FFF', fontFamily: 'Inter-Bold', fontSize: 10 },
@@ -457,14 +471,14 @@ const styles = StyleSheet.create({
   
   nearbyCard: { width: width * 0.7, height: 180, borderRadius: radius.xl, overflow: 'hidden' },
   nearbyImage: { width: '100%', height: '100%' },
-  nearbyOverlay: { ...StyleSheet.absoluteFillObject, justifyContent: 'flex-end', padding: 16, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
+  nearbyOverlay: { ...StyleSheet.absoluteFillObject, justifyContent: 'flex-end', padding: 16, flexDirection: 'row', alignItems: 'flex-end' },
   nearbyTitle: { fontFamily: 'Manrope-Bold', fontSize: 18, color: '#FFF', width: '60%' },
   nearbyLoc: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
   nearbyLocText: { fontFamily: 'Inter-Medium', fontSize: 10, color: '#EEE' },
   nearbyPrice: { fontFamily: 'Manrope-ExtraBold', fontSize: 16, color: colors.primaryContainer, backgroundColor: 'rgba(0,0,0,0.5)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
   
   categoriesRow: { paddingHorizontal: 24, gap: 8, paddingBottom: 8 },
-  categoryChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: radius.full, backgroundColor: '#F8F9FA', borderWidth: 1, borderColor: colors.glassBorder },
+  categoryChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: radius.full, backgroundColor: colors.surfaceContainer, borderWidth: 1, borderColor: colors.glassBorder },
   categoryChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   categoryText: { fontFamily: 'Inter-Medium', fontSize: 14, color: colors.onSurfaceVariant },
   categoryTextActive: { color: '#FFF' },

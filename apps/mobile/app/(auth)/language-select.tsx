@@ -36,7 +36,7 @@ export default function LanguageSelectScreen() {
       
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <Feather name="arrow-left" size={24} color={colors.foreground} />
+          <Feather name="arrow-left" size={24} color={colors.onBackground} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Language</Text>
         <View style={{ width: 44 }} />
@@ -65,7 +65,7 @@ export default function LanguageSelectScreen() {
               >
                 <View style={styles.langInfo}>
                   <View style={[styles.iconBox, language === lang.id && styles.iconBoxActive]}>
-                    <Feather name={lang.icon} size={24} color={language === lang.id ? '#FFF' : colors.foreground + '60'} />
+                    <Feather name={lang.icon} size={24} color={language === lang.id ? '#FFF' : colors.onBackground + '60'} />
                   </View>
                   <View>
                     <View style={styles.nameRow}>
@@ -82,7 +82,7 @@ export default function LanguageSelectScreen() {
                 
                 {language === lang.id && !lang.comingSoon && (
                   <Animated.View entering={FadeInDown}>
-                    <Feather name="check-circle" size={24} color={colors.accent} />
+                    <Feather name="check-circle" size={24} color={colors.secondary} />
                   </Animated.View>
                 )}
               </TouchableOpacity>
@@ -109,12 +109,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between' 
   },
   backBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.05)', alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { fontFamily: 'Manrope-Bold', fontSize: 18, color: colors.foreground },
+  headerTitle: { fontFamily: 'Manrope-Bold', fontSize: 18, color: colors.onBackground },
 
   content: { padding: 24 },
   intro: { marginBottom: 40 },
-  title: { fontFamily: 'Manrope-ExtraBold', fontSize: 32, color: colors.foreground, lineHeight: 40 },
-  subtitle: { fontFamily: 'Inter-Medium', fontSize: 15, color: colors.foreground + '60', marginTop: 12, lineHeight: 22 },
+  title: { fontFamily: 'Manrope-ExtraBold', fontSize: 32, color: colors.onBackground, lineHeight: 40 },
+  subtitle: { fontFamily: 'Inter-Medium', fontSize: 15, color: colors.onBackground + '60', marginTop: 12, lineHeight: 22 },
 
   list: { gap: 16 },
   langCard: { 
@@ -128,8 +128,8 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.08)' 
   },
   langCardActive: { 
-    borderColor: colors.accent + '40', 
-    backgroundColor: colors.accent + '10',
+    borderColor: colors.secondary + '40', 
+    backgroundColor: colors.secondary + '10',
   },
   langInfo: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   iconBox: {
@@ -141,17 +141,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconBoxActive: {
-    backgroundColor: colors.accent,
+    backgroundColor: colors.secondary,
   },
-  langName: { fontFamily: 'Inter-Bold', fontSize: 17, color: colors.foreground },
-  langNative: { fontFamily: 'Inter-Medium', fontSize: 13, color: colors.foreground + '40', marginTop: 2 },
+  langName: { fontFamily: 'Inter-Bold', fontSize: 17, color: colors.onBackground },
+  langNative: { fontFamily: 'Inter-Medium', fontSize: 13, color: colors.onBackground + '40', marginTop: 2 },
 
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   comingSoonBadge: { backgroundColor: 'rgba(255,255,255,0.05)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
-  comingSoonText: { fontSize: 9, fontFamily: 'Inter-Black', color: colors.foreground + '30' },
+  comingSoonText: { fontSize: 9, fontFamily: 'Inter-Black', color: colors.onBackground + '30' },
   langCardDisabled: { opacity: 0.5 },
-  disabledText: { color: colors.foreground + '40' },
+  disabledText: { color: colors.onBackground + '40' },
 
   footer: { padding: 40, alignItems: 'center' },
-  footerText: { textAlign: 'center', fontFamily: 'Inter-Medium', fontSize: 12, color: colors.foreground + '40', lineHeight: 18 },
+  footerText: { textAlign: 'center', fontFamily: 'Inter-Medium', fontSize: 12, color: colors.onBackground + '40', lineHeight: 18 },
 })

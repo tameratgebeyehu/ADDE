@@ -70,7 +70,7 @@ export default function OrderDetailsScreen() {
   const uploadPaymentProof = async () => {
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: ['images'],
         allowsEditing: true,
         quality: 0.8,
       })
@@ -95,9 +95,10 @@ export default function OrderDetailsScreen() {
         .from('payment-proofs')
         .getPublicUrl(filePath)
 
+      if (!profile?.id) return
       await supabase.from('payment_proofs').insert({
         order_id: order!.id,
-        buyer_id: profile!.id,
+        buyer_id: profile.id,
         proof_image_url: publicUrl.publicUrl,
         amount: order!.total,
         status: 'pending'

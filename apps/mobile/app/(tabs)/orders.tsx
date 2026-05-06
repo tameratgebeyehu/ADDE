@@ -36,7 +36,7 @@ export default function OrdersScreen() {
           stores (name, avatar_url),
           order_items (id, quantity, unit_price, products (title, images))
         `)
-        .eq('buyer_id', profile!.id)
+        .eq('buyer_id', profile.id)
         .order('created_at', { ascending: false })
       if (error) throw error
       return data

@@ -154,7 +154,7 @@ const styles = StyleSheet.create({
   
   scrollContent: { padding: 24, paddingBottom: 100 },
   
-  heroSection: { borderRadius: radius.2xl, overflow: 'hidden', marginBottom: 32 },
+  heroSection: { borderRadius: radius['2xl'], overflow: 'hidden', marginBottom: 32 },
   heroGradient: { padding: 32, alignItems: 'center' },
   iconCircle: { width: 80, height: 80, borderRadius: 40, backgroundColor: '#FFF', alignItems: 'center', justifyContent: 'center', marginBottom: 20, elevation: 4, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 10 },
   heroTitle: { fontFamily: 'Manrope-ExtraBold', fontSize: 28, color: colors.onSurface, textAlign: 'center', marginBottom: 12 },

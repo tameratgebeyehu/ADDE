@@ -32,7 +32,7 @@ export default function DisputeScreen() {
     if (status !== 'granted') return
     
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ['images'],
       allowsMultipleSelection: true,
       quality: 0.7,
       selectionLimit: 5,

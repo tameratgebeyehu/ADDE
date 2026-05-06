@@ -68,6 +68,8 @@ export const colors = {
 
   // Transparent
   transparent: 'transparent',
+  white:       '#ffffff',
+  black:       '#000000',
 
   // Glass overlay
   glassBackground: 'rgba(13, 31, 24, 0.80)',
@@ -78,8 +80,8 @@ export const colors = {
 // TYPOGRAPHY
 // ─────────────────────────────────────────────
 export const fonts = {
-  headline: 'Manrope',  // Display, Headlines
-  body:     'Inter',    // Body, Labels, Captions
+  headline: 'Manrope-Bold',  // Default to Bold for headlines
+  body:     'Inter-Regular', // Default to Regular for body
 } as const
 
 export const fontSizes = {

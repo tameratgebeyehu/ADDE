@@ -1,5 +1,5 @@
-import { View, Text, StyleSheet, TextInput, FlatList, TouchableOpacity, ActivityIndicator } from 'react-native'
-import { useState, useCallback, useEffect } from 'react'
+import { View, Text, StyleSheet, TextInput, FlatList, TouchableOpacity, ActivityIndicator, Dimensions, Modal } from 'react-native'
+import React, { useState, useCallback, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 import { colors, radius, spacing, PRODUCT_CATEGORIES } from '@adde/ui'
 import { Feather } from '@expo/vector-icons'
@@ -11,9 +11,12 @@ import debounce from 'lodash/debounce'
 
 import { useTranslation } from '@/store/app.store'
 import * as ImagePicker from 'expo-image-picker'
-import Animated, { FadeIn, FadeOut, SlideInUp, useAnimatedStyle, withRepeat, withSequence, withTiming, useSharedValue } from 'react-native-reanimated'
+import Animated, { FadeIn, FadeOut, SlideInUp, useAnimatedStyle, withRepeat, withSequence, withTiming, useSharedValue, interpolate } from 'react-native-reanimated'
+import { LinearGradient } from 'expo-linear-gradient'
+import { Image as ExpoImage } from 'expo-image'
 import { BlurView } from 'expo-blur'
-import { Modal } from 'react-native'
+
+const { width } = Dimensions.get('window')
 
 export default function SearchScreen() {
   const { t } = useTranslation()
@@ -32,15 +35,21 @@ export default function SearchScreen() {
   const micScale = useSharedValue(1)
 
   useEffect(() => {
-    // Set up voice listeners
-    Voice.onSpeechStart = onSpeechStart
-    Voice.onSpeechEnd = onSpeechEnd
-    Voice.onSpeechError = onSpeechError
-    Voice.onSpeechResults = onSpeechResults
-    Voice.onSpeechPartialResults = onSpeechPartialResults
+    // Set up voice listeners if Voice is available
+    if (Voice) {
+      Voice.onSpeechStart = onSpeechStart
+      Voice.onSpeechEnd = onSpeechEnd
+      Voice.onSpeechError = onSpeechError
+      Voice.onSpeechResults = onSpeechResults
+      Voice.onSpeechPartialResults = onSpeechPartialResults
+    }
 
     return () => {
-      Voice.destroy().then(Voice.removeAllListeners)
+      if (Voice && Voice.destroy) {
+        Voice.destroy().then(() => {
+          if (Voice.removeAllListeners) Voice.removeAllListeners()
+        }).catch(console.warn)
+      }
     }
   }, [])
 
@@ -104,6 +113,10 @@ export default function SearchScreen() {
     }
   }, [isListening])
 
+  const micAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: micScale.value }]
+  }))
+
   const performSearch = async (searchQuery: string, cat: string | null) => {
     if (!searchQuery && !cat) {
       setResults([])
@@ -116,7 +129,7 @@ export default function SearchScreen() {
       // In a real mobile app, we would send the query to an edge function to get embeddings
       // For now, we simulate the high-fidelity matching
       const { data: semanticResults, error: semanticError } = await supabase.rpc('match_products_semantic', {
-        query_embedding: new Array(1536).fill(0).map(() => Math.random()), // Placeholder embedding
+        query_embedding: new Array(384).fill(0).map(() => Math.random()), // Placeholder embedding
         match_threshold: 0.3,
         match_count: 20,
         p_category: cat === 'All' ? null : cat
@@ -147,7 +160,7 @@ export default function SearchScreen() {
 
   const handleImageSearch = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ['images'],
       allowsEditing: true,
       aspect: [1, 1],
       quality: 0.5,
@@ -167,6 +180,10 @@ export default function SearchScreen() {
   }
 
   const handleVoiceSearch = async () => {
+    if (!Voice) {
+      setVoiceText('Voice search not supported')
+      return
+    }
     setIsVoiceModalVisible(true)
     setVoiceText('Wait...')
     try {
@@ -178,6 +195,7 @@ export default function SearchScreen() {
   }
 
   const stopVoiceSearch = async () => {
+    if (!Voice) return
     try {
       await Voice.stop()
       setIsVoiceModalVisible(false)
@@ -280,7 +298,6 @@ export default function SearchScreen() {
           }
         />
       )}
-      )}
 
       {/* Premium Voice Search Modal */}
       <Modal
@@ -299,7 +316,7 @@ export default function SearchScreen() {
             </TouchableOpacity>
 
             <View style={styles.voiceMain}>
-              <Animated.View style={[styles.micContainer, { transform: [{ scale: micScale }] }]}>
+              <Animated.View style={[styles.micContainer, micAnimatedStyle]}>
                 <LinearGradient
                   colors={[colors.primary, '#1D4539']}
                   style={styles.micCircle}
@@ -345,7 +362,7 @@ export default function SearchScreen() {
               </View>
 
               <View style={styles.imageContainer}>
-                 {selectedImage && <Image source={{ uri: selectedImage }} style={styles.searchImage} contentFit="cover" />}
+                 {selectedImage && <ExpoImage source={{ uri: selectedImage }} style={styles.searchImage} contentFit="cover" />}
                  {isScanning && (
                    <Animated.View 
                     entering={FadeIn}

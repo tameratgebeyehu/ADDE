@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import React, { useEffect } from 'react'
 import { Stack } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import * as SplashScreen from 'expo-splash-screen'
@@ -28,29 +28,42 @@ const queryClient = new QueryClient({
 
 import { useNotifications } from '@/hooks/useNotifications'
 
+import { 
+  Manrope_400Regular,
+  Manrope_500Medium,
+  Manrope_600SemiBold,
+  Manrope_700Bold,
+  Manrope_800ExtraBold
+} from '@expo-google-fonts/manrope'
+
+import {
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold
+} from '@expo-google-fonts/inter'
+
 export default function RootLayout() {
   const setSession = useAuthStore(state => state.setSession)
   useNotifications()
 
   const [fontsLoaded] = useFonts({
-    'Manrope-Regular':   require('../assets/fonts/Manrope-Regular.ttf'),
-    'Manrope-Medium':    require('../assets/fonts/Manrope-Medium.ttf'),
-    'Manrope-SemiBold':  require('../assets/fonts/Manrope-SemiBold.ttf'),
-    'Manrope-Bold':      require('../assets/fonts/Manrope-Bold.ttf'),
-    'Manrope-ExtraBold': require('../assets/fonts/Manrope-ExtraBold.ttf'),
-    'Inter-Regular':     require('../assets/fonts/Inter-Regular.ttf'),
-    'Inter-Medium':      require('../assets/fonts/Inter-Medium.ttf'),
-    'Inter-SemiBold':    require('../assets/fonts/Inter-SemiBold.ttf'),
-    'Inter-Bold':        require('../assets/fonts/Inter-Bold.ttf'),
+    'Manrope-Regular': Manrope_400Regular,
+    'Manrope-Medium': Manrope_500Medium,
+    'Manrope-SemiBold': Manrope_600SemiBold,
+    'Manrope-Bold': Manrope_700Bold,
+    'Manrope-ExtraBold': Manrope_800ExtraBold,
+    'Inter-Regular': Inter_400Regular,
+    'Inter-Medium': Inter_500Medium,
+    'Inter-SemiBold': Inter_600SemiBold,
+    'Inter-Bold': Inter_700Bold,
   })
 
   useEffect(() => {
-    // Get initial session
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session)
     })
 
-    // Listen for auth state changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session)
     })
@@ -102,12 +115,14 @@ export default function RootLayout() {
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="index" />
             <Stack.Screen name="(auth)" />
-            <Stack.Screen name="(onboarding)" />
+            <Stack.Screen name="(onboarding)/index" />
+            <Stack.Screen name="(onboarding)/profile-setup" />
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="product/[id]" options={{ presentation: 'card' }} />
             <Stack.Screen name="store/[id]" options={{ presentation: 'card' }} />
             <Stack.Screen name="order/[id]" options={{ presentation: 'card' }} />
-            <Stack.Screen name="checkout" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="checkout/index" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="checkout/addresses" options={{ presentation: 'card' }} />
           </Stack>
           <NotificationToast />
         </SystemProvider>

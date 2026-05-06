@@ -14,7 +14,7 @@ export function BroadcastTicker() {
     fetchBroadcasts();
 
     const channel = supabase
-      .channel('broadcast_live')
+      .channel(`broadcast_live_${Math.random()}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'broadcast_messages' }, () => {
         fetchBroadcasts();
       })

@@ -4,12 +4,10 @@ import { router } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import Animated, { 
   FadeIn, 
-  FadeOut, 
   useAnimatedStyle, 
   useSharedValue, 
   withDelay, 
   withRepeat, 
-  withSequence, 
   withSpring, 
   withTiming,
   Easing
@@ -28,11 +26,9 @@ export default function WelcomeSequence() {
   const ringOpacity = useSharedValue(0.5)
 
   useEffect(() => {
-    // Logo pop-in
     logoScale.value = withSpring(1, { damping: 12 })
     logoOpacity.value = withTiming(1, { duration: 1000 })
     
-    // Ring pulse
     ringScale.value = withRepeat(
       withTiming(1.5, { duration: 2000, easing: Easing.out(Easing.ease) }),
       -1,
@@ -44,10 +40,8 @@ export default function WelcomeSequence() {
       false
     )
 
-    // Text fade-in
     textOpacity.value = withDelay(800, withTiming(1, { duration: 800 }))
 
-    // Transition to Login after 3 seconds
     const timer = setTimeout(() => {
       router.replace('/(auth)/login')
     }, 3500)
@@ -82,7 +76,7 @@ export default function WelcomeSequence() {
         <Animated.View style={[styles.ring, ringStyle]} />
         <Animated.View style={[styles.logoContainer, logoStyle]}>
           <LinearGradient
-            colors={[colors.accent, colors.secondary]}
+            colors={[colors.secondary, '#1b4332']}
             style={styles.logoGradient}
           >
             <Feather name="shopping-bag" size={40} color="#FFF" />
@@ -132,7 +126,7 @@ const styles = StyleSheet.create({
     height: 120,
     borderRadius: 60,
     borderWidth: 2,
-    borderColor: colors.accent,
+    borderColor: colors.secondary,
   },
   logoContainer: {
     width: 100,
@@ -140,7 +134,7 @@ const styles = StyleSheet.create({
     borderRadius: 30,
     overflow: 'hidden',
     elevation: 20,
-    shadowColor: colors.accent,
+    shadowColor: colors.secondary,
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.5,
     shadowRadius: 20,
@@ -157,13 +151,13 @@ const styles = StyleSheet.create({
   welcomeText: {
     fontFamily: 'Manrope-ExtraBold',
     fontSize: 28,
-    color: colors.foreground,
+    color: colors.onBackground,
     letterSpacing: -0.5,
   },
   tagline: {
     fontFamily: 'Inter-Medium',
     fontSize: 14,
-    color: colors.foreground + '40',
+    color: 'rgba(232, 240, 235, 0.4)',
     marginTop: 4,
     letterSpacing: 1,
     textTransform: 'uppercase',
@@ -186,12 +180,12 @@ const styles = StyleSheet.create({
   loaderProgress: {
     width: '60%',
     height: '100%',
-    backgroundColor: colors.accent,
+    backgroundColor: colors.secondary,
   },
   loaderText: {
     fontFamily: 'Inter-Medium',
     fontSize: 10,
-    color: colors.foreground + '20',
+    color: 'rgba(232, 240, 235, 0.2)',
     letterSpacing: 2,
     textTransform: 'uppercase',
   },

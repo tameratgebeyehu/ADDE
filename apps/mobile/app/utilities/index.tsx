@@ -247,7 +247,7 @@ const styles = StyleSheet.create({
   providerShort: { fontFamily: 'Inter-Bold', fontSize: 12, color: colors.onSurface },
   selectedCheck: { position: 'absolute', top: 8, right: 8, width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
 
-  formCard: { backgroundColor: '#FFF', borderRadius: radius.2xl, padding: 20, borderWidth: 1, borderColor: colors.glassBorder },
+  formCard: { backgroundColor: '#FFF', borderRadius: radius['2xl'], padding: 20, borderWidth: 1, borderColor: colors.glassBorder },
   formHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 20, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: '#F1F3F5' },
   formProviderIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   formProviderName: { fontFamily: 'Inter-Bold', fontSize: 15, color: colors.onSurface },

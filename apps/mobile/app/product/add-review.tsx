@@ -19,7 +19,7 @@ export default function AddReviewScreen() {
 
   const pickImages = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ['images'],
       allowsMultipleSelection: true,
       selectionLimit: 4,
       quality: 0.8,
@@ -117,8 +117,8 @@ export default function AddReviewScreen() {
               <Feather 
                 name="star" 
                 size={48} 
-                color={s <= rating ? colors.accent : colors.onSurfaceVariant + '20'} 
-                fill={s <= rating ? colors.accent : 'transparent'}
+                color={s <= rating ? colors.warning : colors.onSurfaceVariant + '20'} 
+                fill={s <= rating ? colors.warning : 'transparent'}
               />
             </TouchableOpacity>
           ))}

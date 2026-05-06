@@ -220,7 +220,7 @@ const styles = StyleSheet.create({
   
   scrollContent: { padding: 24, paddingBottom: 100 },
   
-  balanceCard: { borderRadius: radius.2xl, overflow: 'hidden', elevation: 8, shadowColor: colors.primary, shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.2, shadowRadius: 15 },
+  balanceCard: { borderRadius: radius['2xl'], overflow: 'hidden', elevation: 8, shadowColor: colors.primary, shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.2, shadowRadius: 15 },
   balanceGradient: { padding: 32 },
   balanceHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
   balanceLabel: { fontFamily: 'Inter-Medium', fontSize: 14, color: 'rgba(255,255,255,0.7)', textTransform: 'uppercase', letterSpacing: 1 },

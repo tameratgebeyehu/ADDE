@@ -65,7 +65,7 @@ export default function TrustCenterScreen() {
     if (levelId === 1) return 'verified' // Phone always done
     if (levelId === 2) {
       if (profile?.is_verified) return 'verified'
-      return profile?.verification_status || 'not_started'
+      return (profile as any)?.verification_status || 'not_started'
     }
     return 'not_started'
   }
@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
   scrollContent: { padding: 24, paddingBottom: 60 },
 
   scoreCard: {
-    borderRadius: radius.2xl, padding: 28, marginBottom: 32,
+    borderRadius: radius['2xl'], padding: 28, marginBottom: 32,
     flexDirection: 'row', alignItems: 'center',
     elevation: 8, shadowColor: colors.primary, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.25, shadowRadius: 16,
   },
@@ -216,7 +216,7 @@ const styles = StyleSheet.create({
   statusChipText: { fontFamily: 'Inter-Bold', fontSize: 10 },
 
   perksCard: {
-    backgroundColor: '#F8F9FA', borderRadius: radius.2xl, padding: 24,
+    backgroundColor: '#F8F9FA', borderRadius: radius['2xl'], padding: 24,
     marginTop: 8, borderWidth: 1, borderColor: colors.glassBorder,
   },
   perksTitle: { fontFamily: 'Manrope-Bold', fontSize: 16, color: colors.onSurface, marginBottom: 20 },

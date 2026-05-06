@@ -10,13 +10,16 @@ import { StatusBar } from 'expo-status-bar'
 import { LinearGradient } from 'expo-linear-gradient'
 import Animated, { FadeInDown, SlideInRight } from 'react-native-reanimated'
 import { Image } from 'expo-image'
+import AuthPromptSheet from '@/components/AuthPromptSheet'
 
 const { width } = Dimensions.get('window')
 
 export default function CheckoutScreen() {
   const { items, getTotal, clearCart } = useCartStore()
-  const profile = useAuthStore(state => state.profile)
-  
+  const { profile, isAuthenticated } = useAuthStore()
+  const [authSheetVisible, setAuthSheetVisible] = useState(!isAuthenticated)
+
+
   const [address, setAddress] = useState<any>(null)
   const [savedAddresses, setSavedAddresses] = useState<any[]>([])
   const [notes, setNotes] = useState('')
@@ -47,7 +50,7 @@ export default function CheckoutScreen() {
   const total = subtotal + deliveryFee + platformFee
 
   const loadData = async () => {
-    if (!profile) return
+    if (!profile?.id) return
     
     // Load Wallet
     const { data: walletData } = await supabase.from('wallets').select('id, available_balance').eq('user_id', profile.id).single()
@@ -130,6 +133,7 @@ export default function CheckoutScreen() {
 
       const storeCount = Object.keys(groups).length
 
+      if (!profile?.id) return
       for (const [storeId, storeItems] of Object.entries(groups)) {
         const storeSubtotal = storeItems.reduce((sum, item) => sum + item.product.price * item.quantity, 0)
         const feeShare = Math.floor(deliveryFee / storeCount)
@@ -138,7 +142,7 @@ export default function CheckoutScreen() {
         const { data: orderData, error: orderError } = await supabase
           .from('orders')
           .insert({
-            buyer_id: profile!.id,
+            buyer_id: profile.id,
             store_id: storeId,
             shipping_zone_id: selectedRegion?.id,
             subtotal: storeSubtotal,
@@ -186,6 +190,15 @@ export default function CheckoutScreen() {
   return (
     <View style={styles.container}>
       <StatusBar style="dark" />
+
+      {/* Auth gate — guests who reach checkout see this prompt */}
+      <AuthPromptSheet
+        visible={authSheetVisible}
+        onClose={() => { setAuthSheetVisible(false); router.back() }}
+        action="place an order"
+        returnTo="/checkout"
+      />
+
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
           <Feather name="arrow-left" size={24} color={colors.onSurface} />
@@ -195,7 +208,7 @@ export default function CheckoutScreen() {
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        
+        <Animated.View entering={FadeInDown} style={styles.section}>
           <View style={styles.sectionHeader}>
             <View style={styles.iconBox}>
               <Feather name="map-pin" size={18} color={colors.primary} />
@@ -360,7 +373,6 @@ export default function CheckoutScreen() {
               </Text>
             )}
           </View>
-          </View>
         </View>
 
         {profile?.is_pro && (
@@ -454,7 +466,7 @@ const styles = StyleSheet.create({
   trustTitle: { fontFamily: 'Manrope-Bold', fontSize: 15, color: colors.onSurface },
   trustText: { fontFamily: 'Inter-Medium', fontSize: 12, color: '#495057', marginTop: 4, lineHeight: 18 },
   
-  priceCard: { backgroundColor: '#FFF', padding: 24, borderRadius: radius.2xl, borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 32 },
+  priceCard: { backgroundColor: '#FFF', padding: 24, borderRadius: radius['2xl'], borderWidth: 1, borderColor: colors.glassBorder, marginBottom: 32 },
   priceRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 },
   priceLabel: { fontFamily: 'Inter-Medium', fontSize: 14, color: '#6C757D' },
   priceVal: { fontFamily: 'Inter-SemiBold', fontSize: 14, color: colors.onSurface },

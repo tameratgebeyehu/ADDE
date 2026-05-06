@@ -92,6 +92,7 @@ export default function MessagesScreen() {
   const { data: conversations, isLoading, refetch, isRefetching } = useQuery({
     queryKey: ['conversations', profile?.id],
     queryFn: async () => {
+      if (!profile?.id) return []
       const { data, error } = await supabase
         .from('conversations')
         .select(`
@@ -99,7 +100,7 @@ export default function MessagesScreen() {
           buyer:profiles!conversations_buyer_id_fkey(id, display_name, avatar_url),
           seller:profiles!conversations_seller_id_fkey(id, display_name, avatar_url)
         `)
-        .or(`buyer_id.eq.${profile!.id},seller_id.eq.${profile!.id}`)
+        .or(`buyer_id.eq.${profile.id},seller_id.eq.${profile.id}`)
         .order('last_message_at', { ascending: false })
 
       if (error) throw error
@@ -110,7 +111,7 @@ export default function MessagesScreen() {
   })
 
   const renderItem = useCallback(
-    ({ item }: { item: any }) => <ConversationCard item={item} myId={profile?.id!} />,
+    ({ item }: { item: any }) => <ConversationCard item={item} myId={profile?.id || ''} />,
     [profile?.id]
   )
 

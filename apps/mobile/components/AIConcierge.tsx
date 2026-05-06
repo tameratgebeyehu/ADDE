@@ -144,7 +144,7 @@ export default function AIConcierge() {
       {!open && (
         <Animated.View entering={FadeInUp.delay(600)} style={styles.fab}>
           <TouchableOpacity onPress={() => setOpen(true)} activeOpacity={0.85}>
-            <LinearGradient colors={[colors.primary, colors.accent || colors.primary]} style={styles.fabGradient}>
+            <LinearGradient colors={[colors.primary, colors.secondary]} style={styles.fabGradient}>
               <Feather name="cpu" size={22} color="#fff" />
             </LinearGradient>
           </TouchableOpacity>

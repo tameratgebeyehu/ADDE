@@ -6,14 +6,15 @@ import { Profile } from '@adde/supabase'
 interface AuthState {
   session: Session | null
   user: User | null
-  profile: Profile | null
+  profile: any | null
   isLoading: boolean
   isAuthenticated: boolean
 
   setSession: (session: Session | null) => void
-  setProfile: (profile: Profile | null) => void
+  setProfile: (profile: any | null) => void
   signOut: () => Promise<void>
   fetchProfile: () => Promise<void>
+  refreshProfile: () => Promise<void>
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
@@ -56,4 +57,5 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     await supabase.auth.signOut()
     set({ session: null, user: null, profile: null, isAuthenticated: false })
   },
+  refreshProfile: () => get().fetchProfile(),
 }))

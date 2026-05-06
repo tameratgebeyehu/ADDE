@@ -238,8 +238,8 @@ const styles = StyleSheet.create({
   locationRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
   locationText: { fontFamily: 'Inter-Medium', fontSize: 13, color: colors.onSurfaceVariant },
 
-  emptyState: { alignItems: 'center', justifyContent: 'center', py: 60, opacity: 0.5 },
+  emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: 60, opacity: 0.5 },
   emptyText: { fontFamily: 'Inter-Medium', fontSize: 14, color: colors.onSurfaceVariant, textAlign: 'center', marginTop: 16, maxWidth: 200 },
 
-  fab: { position: 'absolute', bottom: 32, right: 32, width: 64, height: 64, borderRadius: 32, backgroundColor: colors.onSurface, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.2, shadowRadius: 20, elevation: 10 }
+  fab: { position: 'absolute', bottom: 32, right: 32, width: 64, height: 64, borderRadius: 32, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.2, shadowRadius: 20, elevation: 10 }
 })

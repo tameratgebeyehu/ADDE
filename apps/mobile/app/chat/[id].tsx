@@ -248,7 +248,7 @@ export default function ChatScreen() {
             <Feather name="plus" size={24} color={colors.onSurfaceVariant} />
           </TouchableOpacity>
           <TextInput
-            style={styles.input}
+            style={[styles.input, { maxHeight: 100 }]}
             placeholder="Type your message..."
             placeholderTextColor="#ADB5BD"
             value={newMessage}
@@ -262,7 +262,6 @@ export default function ChatScreen() {
               })
             }}
             multiline
-            maxHeight={100}
           />
           <TouchableOpacity 
             style={[styles.sendBtn, !newMessage.trim() && styles.sendDisabled]}
@@ -303,7 +302,7 @@ const styles = StyleSheet.create({
   disputeText: { fontFamily: 'Inter-Bold', fontSize: 12, color: colors.error },
 
   safetyBanner: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, backgroundColor: colors.error, margin: 16, borderRadius: radius.xl, shadowColor: colors.error, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8 },
-  safetyIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justify-content: 'center' },
+  safetyIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
   safetyTitle: { fontFamily: 'Manrope-Bold', fontSize: 14, color: '#FFF' },
   safetySub: { fontFamily: 'Inter-Medium', fontSize: 11, color: 'rgba(255,255,255,0.8)', marginTop: 2 },
 

@@ -19,8 +19,7 @@ import { ORDER_STATUS_CONFIG } from '@adde/ui';
 export default function OrdersPage() {
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  
-  const supabase = createClientComponentClient<Database>();
+  const supabase = createClientComponentClient<any>();
 
   useEffect(() => {
     async function loadOrders() {

@@ -108,7 +108,7 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     backgroundColor: '#FFF',
-    borderRadius: radius.2xl,
+    borderRadius: radius['2xl'],
     overflow: 'hidden',
     elevation: 10,
     shadowColor: '#000',

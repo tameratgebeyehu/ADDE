@@ -243,7 +243,7 @@ export default function StoreSubscriptionScreen() {
               <Text style={styles.upgradeBtnText}>
                 {selectedPlan === profile?.subscription_tier 
                   ? i18n.t('store.currentPlan') 
-                  : i18n.t('store.upgradeBtn', { plan: i18n.t(`store.${p.id}`) })}
+                  : i18n.t('store.upgradeBtn', { plan: i18n.t(`store.${plan.id}`) })}
               </Text>
             </LinearGradient>
           )}
@@ -266,7 +266,7 @@ const styles = StyleSheet.create({
   scrollContent: { padding: 16, paddingBottom: 140 },
 
   planCard: {
-    backgroundColor: '#FFF', borderRadius: radius.2xl,
+    backgroundColor: '#FFF', borderRadius: radius['2xl'],
     borderWidth: 1, borderColor: colors.glassBorder,
     marginBottom: 16, overflow: 'hidden',
     elevation: 1, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.03, shadowRadius: 4,

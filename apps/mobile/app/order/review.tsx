@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
 
   content: { padding: 24, paddingBottom: 120 },
 
-  ratingHero: { alignItems: 'center', backgroundColor: '#F8F9FA', borderRadius: radius.2xl, padding: 32, marginBottom: 32 },
+  ratingHero: { alignItems: 'center', backgroundColor: '#F8F9FA', borderRadius: radius['2xl'], padding: 32, marginBottom: 32 },
   ratingQuestion: { fontFamily: 'Manrope-ExtraBold', fontSize: 24, color: colors.onSurface, textAlign: 'center', marginBottom: 8 },
   ratingCaption: { fontFamily: 'Inter-Medium', fontSize: 14, color: '#6C757D', textAlign: 'center', lineHeight: 20, marginBottom: 32 },
   starsRow: { flexDirection: 'row', gap: 10, marginBottom: 20 },

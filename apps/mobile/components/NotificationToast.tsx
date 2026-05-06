@@ -12,7 +12,10 @@ import Animated, {
 import { colors, spacing, radius, fontSizes } from '@adde/ui'
 import { useNotificationStore } from '@/store/notification.store'
 import { router } from 'expo-router'
-import { Audio } from 'expo-av'
+let Audio: any = null;
+try {
+  Audio = require('expo-av').Audio;
+} catch (e) {}
 
 const { width } = Dimensions.get('window')
 
@@ -20,9 +23,10 @@ export function NotificationToast() {
   const notifications = useNotificationStore(state => state.notifications)
   const [currentNotif, setCurrentNotif] = useState<any>(null)
   const translateY = useSharedValue(-200)
-  const [sound, setSound] = useState<Audio.Sound | null>(null)
+  const [sound, setSound] = useState<any>(null)
 
   async function playSound() {
+    if (!Audio) return;
     try {
       const { sound } = await Audio.Sound.createAsync(
         require('../assets/sounds/notification.mp3')
@@ -125,7 +129,7 @@ const styles = StyleSheet.create({
     zIndex: 9999,
   },
   blur: {
-    borderRadius: radius.xxl,
+    borderRadius: radius['2xl'],
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.1)',

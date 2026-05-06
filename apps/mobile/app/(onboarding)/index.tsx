@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react'
 import { View, Text, StyleSheet, Dimensions, TouchableOpacity, FlatList, ViewToken } from 'react-native'
-import { Stack, router } from 'expo-router'
+import { router } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import Animated, { 
   FadeInDown, 
@@ -10,7 +10,7 @@ import Animated, {
   useSharedValue,
   withSpring
 } from 'react-native-reanimated'
-import { colors, spacing, radius, fontSizes } from '@adde/ui'
+import { colors, radius, fonts } from '@adde/ui'
 import { Feather } from '@expo/vector-icons'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useSettingsStore } from '@/store/settings.store'
@@ -57,21 +57,22 @@ export default function OnboardingScreen() {
     if (currentIndex < SLIDES.length - 1) {
       flatListRef.current?.scrollToIndex({ index: currentIndex + 1, animated: true })
     } else {
+      // Guest-first: go straight to the marketplace after onboarding
       setHasOnboarded(true)
-      router.replace('/(auth)/language-select')
+      router.replace('/(tabs)')
     }
   }
 
   const handleSkip = () => {
     setHasOnboarded(true)
-    router.replace('/(auth)/language-select')
+    router.replace('/(tabs)')
   }
 
   return (
     <View style={styles.container}>
       <StatusBar style="light" />
       <LinearGradient
-        colors={[colors.background, '#0a1a13', '#050a08']}
+        colors={['#0a1a13', '#050a08', '#000']}
         style={StyleSheet.absoluteFill}
       />
 
@@ -138,7 +139,7 @@ export default function OnboardingScreen() {
 
         <TouchableOpacity style={styles.nextBtn} onPress={handleNext}>
           <LinearGradient
-            colors={[colors.accent, colors.secondary]}
+            colors={[colors.secondary, colors.primary]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.nextGradient}
@@ -165,9 +166,10 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   skipText: {
-    fontFamily: 'Inter-Medium',
+    fontFamily: fonts.body,
+    fontWeight: '500',
     fontSize: 16,
-    color: colors.foreground + '80',
+    color: colors.onBackground + '80',
   },
   slide: {
     width,
@@ -186,13 +188,20 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: 'rgba(255,255,255,0.03)',
   },
+  blur: {
+    borderRadius: radius['2xl'],
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+  },
   textContainer: {
     alignItems: 'center',
   },
   title: {
-    fontFamily: 'Manrope-ExtraBold',
+    fontFamily: fonts.headline,
+    fontWeight: '800',
     fontSize: 32,
-    color: colors.foreground,
+    color: colors.onBackground,
     textAlign: 'center',
     marginBottom: 16,
     lineHeight: 40,
@@ -200,7 +209,7 @@ const styles = StyleSheet.create({
   description: {
     fontFamily: 'Inter-Medium',
     fontSize: 16,
-    color: colors.foreground + '60',
+    color: colors.onBackground + '60',
     textAlign: 'center',
     lineHeight: 24,
     paddingHorizontal: 20,
@@ -219,7 +228,7 @@ const styles = StyleSheet.create({
   dot: {
     height: 8,
     borderRadius: 4,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.secondary,
   },
   nextBtn: {
     height: 56,

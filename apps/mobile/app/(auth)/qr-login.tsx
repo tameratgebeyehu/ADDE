@@ -6,7 +6,7 @@ import { router } from 'expo-router'
 import { useState, useEffect } from 'react'
 import { CameraView, useCameraPermissions } from 'expo-camera'
 import { useAuthStore } from '@/store/auth.store'
-import { supabase } from '@adde/supabase/client'
+import { supabase } from '@/lib/supabase'
 import { colors, radius } from '@adde/ui'
 import { Feather } from '@expo/vector-icons'
 import { StatusBar } from 'expo-status-bar'
@@ -221,7 +221,7 @@ const styles = StyleSheet.create({
   
   // Processing State
   processingOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.85)', alignItems: 'center', justifyContent: 'center', zIndex: 20 },
-  processingCard: { backgroundColor: '#FFF', padding: 32, borderRadius: radius.2xl, alignItems: 'center', width: width - 80 },
+  processingCard: { backgroundColor: '#FFF', padding: 32, borderRadius: radius['2xl'], alignItems: 'center', width: width - 80 },
   processingTitle: { fontFamily: 'Manrope-Bold', fontSize: 18, color: colors.onSurface, marginTop: 24, marginBottom: 6 },
   processingSub: { fontFamily: 'Inter-Medium', fontSize: 14, color: '#ADB5BD' },
 })

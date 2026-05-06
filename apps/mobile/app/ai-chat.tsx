@@ -103,7 +103,7 @@ export default function AIChatScreen() {
         headerShadowVisible: false,
         headerLeft: () => (
           <TouchableOpacity onPress={() => router.back()} style={{ marginLeft: 8 }}>
-            <Feather name="chevron-left" size={24} color={colors.foreground} />
+            <Feather name="chevron-left" size={24} color={colors.onBackground} />
           </TouchableOpacity>
         ),
       }} />
@@ -150,7 +150,7 @@ export default function AIChatScreen() {
               <Feather name="cpu" size={14} color="#FFF" />
             </View>
             <View style={[styles.bubble, styles.bubbleAI, styles.loadingBubble]}>
-              <ActivityIndicator size="small" color={colors.accent} />
+              <ActivityIndicator size="small" color={colors.secondary} />
               <Text style={styles.loadingText}>Analyzing catalog...</Text>
             </View>
           </View>
@@ -163,7 +163,7 @@ export default function AIChatScreen() {
           <TextInput
             style={styles.input}
             placeholder="E.g. Gaming laptop under 80k..."
-            placeholderTextColor={colors.foreground + '50'}
+            placeholderTextColor={colors.onBackground + '50'}
             value={input}
             onChangeText={setInput}
             onSubmitEditing={handleSend}
@@ -188,19 +188,19 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   scrollContent: {
-    padding: spacing.md,
-    paddingBottom: spacing.xl,
+    padding: spacing[4],
+    paddingBottom: spacing[8],
   },
   dateHeader: {
     textAlign: 'center',
     fontSize: 11,
-    color: colors.foreground + '50',
+    color: colors.onBackground + '50',
     fontFamily: 'Inter-Medium',
-    marginBottom: spacing.xl,
+    marginBottom: spacing[8],
   },
   messageWrapper: {
     flexDirection: 'row',
-    marginBottom: spacing.lg,
+    marginBottom: spacing[6],
     maxWidth: '100%',
   },
   messageWrapperUser: {
@@ -217,7 +217,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.secondary,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 8,
@@ -229,13 +229,13 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
   bubbleUser: {
-    backgroundColor: colors.accent,
+    backgroundColor: colors.secondary,
     borderBottomRightRadius: 4,
   },
   bubbleAI: {
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.accent + '20',
+    borderColor: colors.secondary + '20',
     borderBottomLeftRadius: 4,
   },
   loadingBubble: {
@@ -245,19 +245,19 @@ const styles = StyleSheet.create({
   },
   messageText: {
     fontFamily: 'Inter-Regular',
-    fontSize: fontSizes.sm,
+    fontSize: fontSizes.bodySm,
     lineHeight: 20,
   },
   messageTextUser: {
     color: '#FFF',
   },
   messageTextAI: {
-    color: colors.foreground,
+    color: colors.onBackground,
   },
   loadingText: {
     fontFamily: 'Inter-Medium',
     fontSize: 12,
-    color: colors.foreground + '60',
+    color: colors.onBackground + '60',
   },
   productsScroll: {
     paddingTop: 12,
@@ -268,13 +268,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.accent + '20',
+    borderColor: colors.secondary + '20',
     overflow: 'hidden',
   },
   productImage: {
     width: '100%',
     height: 100,
-    backgroundColor: colors.foreground + '05',
+    backgroundColor: colors.onBackground + '05',
   },
   productInfo: {
     padding: 8,
@@ -282,19 +282,19 @@ const styles = StyleSheet.create({
   productTitle: {
     fontFamily: 'Inter-Bold',
     fontSize: 12,
-    color: colors.foreground,
+    color: colors.onBackground,
   },
   productPrice: {
     fontFamily: 'Inter-Black',
     fontSize: 11,
-    color: colors.accent,
+    color: colors.secondary,
     marginTop: 4,
   },
   inputContainer: {
-    padding: spacing.md,
+    padding: spacing[4],
     backgroundColor: colors.background,
     borderTopWidth: 1,
-    borderTopColor: colors.foreground + '10',
+    borderTopColor: colors.onBackground + '10',
   },
   inputWrapper: {
     flexDirection: 'row',
@@ -302,7 +302,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: 24,
     borderWidth: 1,
-    borderColor: colors.accent + '30',
+    borderColor: colors.secondary + '30',
     paddingHorizontal: 6,
     paddingVertical: 6,
   },
@@ -311,18 +311,18 @@ const styles = StyleSheet.create({
     height: 40,
     paddingHorizontal: 12,
     fontFamily: 'Inter-Regular',
-    fontSize: fontSizes.sm,
-    color: colors.foreground,
+    fontSize: fontSizes.bodySm,
+    color: colors.onBackground,
   },
   sendBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.secondary,
     justifyContent: 'center',
     alignItems: 'center',
   },
   sendBtnDisabled: {
-    backgroundColor: colors.foreground + '20',
+    backgroundColor: colors.onBackground + '20',
   },
 })
